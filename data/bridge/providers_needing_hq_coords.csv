@@ -1,0 +1,92 @@
+provider_id,provider_name,supply_bucket,is_matchable,offering_count,gpus,source_url
+PRV_RUNCRATE,Runcrate,neocloud,1,55,A10 / A10G;A100 40GB;A100 80GB;A40;B200;B300;GH200;H100 SXM;H200;L4;L40;L40S;MI300X;MI350X;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000;V100,https://www.runcrate.ai/pricing
+PRV_VERDA,Verda (formerly DataCrunch),neocloud,1,46,A100 40GB;A100 80GB;B200;B300;GB300;H100 SXM;H200;L40S;RTX 6000 Ada;RTX A6000;RTX PRO 6000;V100,https://verda.com/pricing
+PRV_SEEWEB,Seeweb,neocloud,1,36,A100 80GB;B300;H100 SXM;H200;L4;L40S;MI300X;RTX A6000;RTX PRO 6000,https://www.seeweb.it/prodotti/cloud-server-gpu
+PRV_CIVOCLOUD,CivoCloud,neocloud,1,32,A100 40GB;A100 80GB;B200;B300;H100 SXM;H200;L40S,https://www.civo.com/pricing
+PRV_NEXGEN,NexGen Cloud (Hyperstack),neocloud,1,28,A100 80GB;B200;B300;H100 PCIe / NVL;H100 SXM;H200;L40;RTX A6000;RTX PRO 6000,https://www.hyperstack.cloud/gpu-pricing
+PRV_BITDEER,Bitdeer,neocloud,1,27,B200;B300;GB200;GB300;H100 SXM;H200,https://www.bitdeer.ai/en/pricing/gpu-compute
+PRV_SESTERCE,Sesterce,neocloud,1,25,A10 / A10G;A100 40GB;A100 80GB;A40;B200;GH200;H100 SXM;H200;L40;L40S;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000;V100,https://docs.sesterce.com/
+PRV_LIGHTNING_AI,Lightning.ai,neocloud,1,24,A100 40GB;B200;H100 SXM;H200;L4;L40S;RTX PRO 6000,https://lightning.ai/pricing
+PRV_KOYEB,Koyeb,neocloud,1,21,A100 80GB;B200;H100 SXM;H200;L4;L40S;RTX A6000;RTX PRO 6000,https://www.koyeb.com/pricing
+PRV_HUDDLE,Huddle,neocloud,1,20,A100 40GB;A100 80GB;B200;B300;GB300;H100 SXM;H200;L4;L40S;RTX 5090;RTX PRO 6000,https://huddle01.com/pricing
+PRV_BEAM,Beam,neocloud,1,18,A10 / A10G;A100 40GB;A100 80GB;A40;B200;B300;GH200;H100 PCIe / NVL;H200;L4;L40;L40S;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000;V100,https://www.beam.cloud/pricing
+PRV_BLUESKY_COMPUTE,BlueSky Compute,neocloud,1,18,B200;H100 SXM;H200,https://www.blueskycompute.com/pricing
+PRV_ONEINFER,Oneinfer,neocloud,1,18,A10 / A10G;A40;B200;B300;H100 PCIe / NVL;H100 SXM;H200;L4;L40;L40S;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000;V100,https://oneinfer.ai/pricing
+PRV_TOGETHER_AI,together.ai,neocloud,1,18,B200;B300;GB300;H100 SXM;H200,https://www.together.ai/pricing
+PRV_OBLIVUS_CLOUD,Oblivus Cloud,neocloud,1,17,A100 80GB;H100 PCIe / NVL;H100 SXM;H200;L40;RTX 4090;RTX A6000,https://oblivus.com/pricing/
+PRV_FLEXAI,FlexAI,neocloud,1,16,A100 80GB;B200;H100 SXM;H200,https://flex.ai/pricing
+PRV_NEBULA,Nebula,neocloud,1,16,A100 80GB;B200;B300;H100 PCIe / NVL;H100 SXM;H200;L40S;RTX 4090;RTX 5090;RTX PRO 6000,https://www.nebulablock.com/pricing/gpu-instances
+PRV_DIGITALOCEAN,DigitalOcean,neocloud,1,15,B300;H100 SXM;H200;L40S;MI300X;MI325X;MI350X;MI355X;RTX 6000 Ada,https://www.digitalocean.com/pricing/gpu-droplets
+PRV_ARKANE,Arkane,neocloud,1,14,A100 80GB;B200;B300;H100 SXM;H200;L40S;RTX 6000 Ada;RTX A6000;RTX PRO 6000,https://arkanecloud.com/pricing/
+PRV_QUBRID,Qubrid,neocloud,1,14,A10 / A10G;A100 40GB;A100 80GB;B200;B300;H100 SXM;H200;L4;L40S;RTX PRO 6000,https://www.qubrid.com/pricing
+PRV_JARVIS_LABS_AI,Jarvis Labs AI,neocloud,1,12,A100 40GB;A100 80GB;H100 SXM;H200;L4;RTX PRO 6000,https://jarvislabs.ai/pricing
+PRV_LEADERGPU,LeaderGPU,neocloud,1,12,A10 / A10G;A100 40GB;A100 80GB;A40;H100 SXM;H200;L40S;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000,https://www.leadergpu.com/
+PRV_MASSED_COMPUTE,Massed Compute,neocloud,1,11,A100 80GB;H100 PCIe / NVL;H100 SXM;H200;L40;L40S;RTX 6000 Ada;RTX A6000;RTX PRO 6000,https://vm.massedcompute.com/pricing
+PRV_MODAL,Modal,neocloud,1,10,A10 / A10G;A100 40GB;A100 80GB;B200;B300;H100 SXM;H200;L4;L40S;RTX PRO 6000,https://modal.com/pricing
+PRV_RUNWARE,Runware,neocloud,1,10,B300;GB300;RTX PRO 6000,https://runware.ai/compute
+PRV_HELIOS,Helios,neocloud,1,9,B300;GB300;RTX PRO 6000,https://helios.co/pricing
+PRV_LATITUDE_SH,Latitude.sh,neocloud,1,9,B300;H100 PCIe / NVL;RTX PRO 6000,https://www.latitude.sh/pricing
+PRV_CRUSOE,Crusoe,neocloud,1,8,A100 80GB;B200;B300;H100 SXM;H200;L40S;MI300X,https://www.crusoe.ai/cloud/pricing
+PRV_HYDRAHOST,Hydrahost,neocloud,1,8,B200;GH200;H200;L40;L40S;RTX 4090;RTX 5090;RTX A6000,https://hydrahost.com
+PRV_LYCEUM_TECHNOLOGY,Lyceum Technology,neocloud,1,8,B200;B300;H100 SXM;H200,https://lyceum.technology/
+PRV_GLOBAL_SCALE,Global Scale,neocloud,1,7,A100 80GB;B200;B300;GB300;H100 SXM;H200;RTX A6000,https://global-scale.io/gpu-infrastructure
+PRV_NORTHFLANK,NorthFlank,neocloud,1,7,A100 40GB;A100 80GB;B200;H100 SXM;H200;L4;RTX PRO 6000,https://northflank.com/pricing
+PRV_AIRON_AI,Airon AI,neocloud,1,6,B300;H100 PCIe / NVL;H200;L40S;RTX PRO 6000,https://airon.ai/pricing
+PRV_ATLANTIC_NET,Atlantic.Net,neocloud,1,6,H100 PCIe / NVL;L40S,https://www.atlantic.net/gpu-server-hosting/
+PRV_DATAPACKET,DataPacket,neocloud,1,6,B300;H200;L4;RTX PRO 6000,https://www.datapacket.com/dedicated-gpu-servers
+PRV_DENVR_DATAWORKS,Denvr Dataworks,neocloud,1,6,A100 40GB;A100 80GB;A40;GH200;H100 SXM,https://www.denvr.com/pricing
+PRV_FAL_AI,Fal.ai,neocloud,1,6,B200;B300;GB200;H100 SXM;H200;RTX PRO 6000,https://fal.ai/pricing
+PRV_GCORE,Gcore,neocloud,1,6,A100 80GB;B300;H100 SXM;H200;L40S,https://gcore.com/pricing/ai
+PRV_GREENNODE,GreenNode,neocloud,1,6,A40;H100 SXM;H200;L40S;RTX 4090;RTX 5090,https://greennode.ai/product/gpu-instances
+PRV_HPC_AI,HPC AI,neocloud,1,6,B200;H100 SXM;H200;RTX 4090;RTX 5090,https://hpc-ai.com/pricing
+PRV_LIMESTONE_NETWORKS,Limestone Networks,neocloud,1,6,A100 80GB;B300;GB300;H100 SXM;RTX 5090;RTX PRO 6000,https://limestonenetworks.com/gpu
+PRV_LIQUIDWEB,LiquidWeb,neocloud,1,6,H100 PCIe / NVL;H200;L4;L40S,https://www.liquidweb.com/gpu-hosting/
+PRV_MITHRIL,Mithril,neocloud,1,6,H100 SXM;H200,https://mithril.ai/pricing
+PRV_THUNDER_COMPUTE,Thunder Compute,neocloud,1,6,A100 80GB;H100 SXM;L40;RTX A6000,https://www.thundercompute.com/pricing
+PRV_TURBOSCALE,Turboscale,neocloud,1,6,A100 80GB;H100 SXM,https://turboscale.com/pricing
+PRV_CIRRASCALE,Cirrascale,neocloud,1,5,B200;B300;GB300;MI350X;MI355X,https://www.cirrascale.com/pricing
+PRV_CONTABO_GPU_CLOUD,Contabo GPU Cloud,neocloud,1,5,B300;H200;L40S;RTX PRO 6000,https://contabo.com/en/gpu-cloud/
+PRV_DEEPINFRA,DeepInfra,neocloud,1,5,A100 80GB;B200;B300;H100 SXM;H200,https://deepinfra.com/pricing
+PRV_FIREWORKS_AI,Fireworks AI,neocloud,1,5,B200;B300;GB300;H100 SXM;H200,https://fireworks.ai/pricing
+PRV_OVHCLOUD,OVHcloud,neocloud,1,5,B300;H100 PCIe / NVL;H200;L4;L40S,https://www.ovhcloud.com/en/public-cloud/gpu/
+PRV_PAPERSPACE,Paperspace,neocloud,1,5,A100 80GB;H100 SXM;RTX A6000;V100,https://www.paperspace.com/pricing
+PRV_FARMGPU,FarmGPU,neocloud,1,4,B200;B300;H100 SXM;H200,https://farmgpu.com/pricing
+PRV_GMI_CLOUD,GMI Cloud,neocloud,1,4,B200;GB200;H100 SXM;H200,https://www.gmicloud.ai/en/pricing
+PRV_INDOSAT,Indosat / Lintasarta GPU Merdeka,sovereign_ai_factory,1,4,H100 SXM;L40S,https://www.lintasarta.net/deka-gpu/
+PRV_NORTHERN,Northern Data (Taiga Cloud),neocloud,1,4,H100 SXM;H200,https://northerndata.de/taiga-cloud-ai-pricing
+PRV_HORIZONIQ,HorizonIQ,neocloud,1,3,H100 SXM;H200;L40S,https://www.horizoniq.com/services/compute/gpu-dedicated-server/
+PRV_HYPERBOLIC_AI,hyperbolic.ai,neocloud,1,3,B200;H100 SXM;H200,https://www.hyperbolic.ai/marketplace
+PRV_MANIFOLD_LABS,Manifold Labs,neocloud,1,3,B200;B300;H200,https://manifold.inc
+PRV_NOVITA,Novita,neocloud,1,3,B200;H100 SXM;L40S,https://novita.ai/gpu-baremetal
+PRV_STN,STN,neocloud,1,3,B200;B300;GB300,https://www.stninc.com/pricing
+PRV_VESSEL_AI,VESSEL AI,neocloud,1,3,A100 80GB;H100 SXM;L40S,https://vessl.ai/en/pricing
+PRV_ZONER_CLOUD,Zoner Cloud,neocloud,1,3,H200;RTX 5090;RTX PRO 6000,https://zonercloud.com/ai-gpu/ai-gpu-server
+PRV_ATLAS_CLOUD,Atlas Cloud,neocloud,1,2,H100 SXM;H200,https://www.atlascloud.ai/pricing/gpu
+PRV_HOSTKEY,Hostkey,neocloud,1,2,H100 PCIe / NVL,https://hostkey.com/gpu-dedicated-servers/tesla-a100-h100/
+PRV_IONSTREAM_AI,ionstream.ai,neocloud,1,2,B200;B300,https://ionstream.ai/
+PRV_SIAM_AI,Siam.AI,neocloud,1,2,H100 SXM;H200,https://siam.ai/nvidia-hseries/
+PRV_CLOMD,Clomd,neocloud,1,1,H100 SXM,https://clomd.com/pricing
+PRV_FDC_SERVERS,FDC Servers,neocloud,1,1,GH200,https://www.fdcservers.net/product/gpu-servers
+PRV_GREENAI_CLOUD,greenai.cloud,neocloud,1,1,B200,https://greenai.cloud/
+PRV_POLARIS_CLOUD,Polaris Cloud,neocloud,1,1,H100 SXM,https://polaris.computer/pricing
+PRV_RUNSUN_GPU_RUNSUN_CLOUD,RunSun GPU (Runsun Cloud),neocloud,1,1,GB200,https://runsuncloud.com
+PRV_VOLTAGE,Voltage Park,neocloud,1,1,H100 SXM,https://voltagepark.com/pricing
+PRV_RUNPOD,Runpod,depin_marketplace,0,22,A100 80GB;A40;B200;B300;H100 PCIe / NVL;H100 SXM;H200;L4;L40;L40S;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000,https://www.runpod.io/pricing
+PRV_SPHERON,Spheron,depin_marketplace,0,19,A100 80GB;B200;B300;GH200;H100 SXM;H200;L40S;MI300X;RTX 4090;RTX 5090;RTX 6000 Ada;RTX PRO 6000,https://www.spheron.ai/pricing
+PRV_LIUM,Lium,depin_marketplace,0,13,A100 80GB;B200;B300;H100 SXM;H200;L40;L40S;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000,https://lium.io/gpu/b300-sxm6-ac
+PRV_AKASH,Akash Network,depin_marketplace,0,9,A100 40GB;A100 80GB;H100 SXM;RTX 4090;RTX 5090;RTX PRO 6000;V100,https://akash.network/pricing/gpus/
+PRV_CATO,Cato,consumer_only_cloud,0,8,A100 80GB;V100,https://cato.digital/product/gpu/
+PRV_TENSORDOCK,TensorDock,depin_marketplace,0,7,A100 80GB;H100 SXM;RTX 4090,https://tensordock.com
+PRV_HETZNER,HETZNER,consumer_only_cloud,0,6,RTX PRO 6000,https://www.hetzner.com/dedicated-rootserver/matrix-gpu/
+PRV_SALAD,SaladCloud,depin_marketplace,0,4,RTX 4090;RTX 5090,https://salad.com/pricing/
+PRV_CHERRY_SERVERS,Cherry Servers,consumer_only_cloud,0,3,A10 / A10G;A100 80GB;A40,https://www.cherryservers.com/dedicated-gpu-servers
+PRV_PRIMEINT,Prime Intellect,depin_marketplace,0,3,B300;H100 SXM;H200,https://www.primeintellect.ai
+PRV_HOSTINGSOURCE,HostingSource,consumer_only_cloud,0,2,RTX 4090;RTX 5090,https://hostingsource.com/gpu-servers
+PRV_PHYNTEC,Phyntec,consumer_only_cloud,0,2,RTX 4090;RTX 5090,https://phyntec.net/pricing
+PRV_AETHIR,Aethir,depin_marketplace,0,1,H100 SXM,https://enterprise.aethir.com/
+PRV_AKAMAI_LINODE,Akamai/Linode,consumer_only_cloud,0,1,RTX PRO 6000,https://www.akamai.com/cloud/pricing/gpu
+PRV_ARUBA,Aruba,consumer_only_cloud,0,1,L40S,https://www.arubacloud.com/gpu-on-demand/
+PRV_CANGO,Cango,consumer_only_cloud,0,1,RTX PRO 6000,https://www.ecohash.com/gpu/rtx-pro-6000
+PRV_DIGITAL_FRONTIER,Digital Frontier,consumer_only_cloud,0,1,A100 40GB,https://digitalfrontier.cloud/pricing
+PRV_FLUENCE,Fluence Cloud,depin_marketplace,0,1,H200,https://fluence.ai/gpu-cloud
+PRV_VASTAI,Vast AI,depin_marketplace,0,1,H100 SXM,https://vast.ai/products/gpu-cloud

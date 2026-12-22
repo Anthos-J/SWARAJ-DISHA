@@ -1,0 +1,30 @@
+# Python & virtualenvs
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & local env
+.env
+.env.local
+.env.*.local
+
+# Runtime SQLite state (auto-created & seeded on startup — do NOT push)
+backend/app_state.db
+backend/app_state.db-wal
+backend/app_state.db-shm
+
+# Frontend dependencies & build outputs
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Logs, OS files & temporary QA artifacts
+*.log
+.DS_Store
+Thumbs.db
+qa_screenshots/
+tmp_qa/

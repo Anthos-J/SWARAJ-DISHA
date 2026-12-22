@@ -1,0 +1,382 @@
+{
+  "esds software solution": [
+    "PRV_ESDS",
+    "ESDS Software Solution",
+    "esds_native"
+  ],
+  "esds": [
+    "PRV_ESDS",
+    "ESDS Software Solution",
+    "esds_native"
+  ],
+  "e2e cloud (e2e networks)": [
+    "PRV_E2E",
+    "E2E Networks",
+    "neocloud"
+  ],
+  "e2e networks": [
+    "PRV_E2E",
+    "E2E Networks",
+    "neocloud"
+  ],
+  "yotta": [
+    "PRV_YOTTA",
+    "Yotta Data Services",
+    "sovereign_ai_factory"
+  ],
+  "yotta data services": [
+    "PRV_YOTTA",
+    "Yotta Data Services",
+    "sovereign_ai_factory"
+  ],
+  "neysa": [
+    "PRV_NEYSA",
+    "Neysa Networks",
+    "neocloud"
+  ],
+  "neysa networks": [
+    "PRV_NEYSA",
+    "Neysa Networks",
+    "neocloud"
+  ],
+  "tata": [
+    "PRV_TATA",
+    "Tata Communications",
+    "sovereign_ai_factory"
+  ],
+  "tata communications": [
+    "PRV_TATA",
+    "Tata Communications",
+    "sovereign_ai_factory"
+  ],
+  "neevcloud": [
+    "PRV_NEEV",
+    "NeevCloud (RackBank Group)",
+    "neocloud"
+  ],
+  "neevcloud (rackbank group)": [
+    "PRV_NEEV",
+    "NeevCloud (RackBank Group)",
+    "neocloud"
+  ],
+  "cyfuture ai": [
+    "PRV_CYFUTURE",
+    "Cyfuture AI",
+    "neocloud"
+  ],
+  "l&t-vyoma / ltn compute": [
+    "PRV_LTVYOMA",
+    "L&T-Vyoma / LTN Compute",
+    "sovereign_ai_factory"
+  ],
+  "l&t-vyoma": [
+    "PRV_LTVYOMA",
+    "L&T-Vyoma / LTN Compute",
+    "sovereign_ai_factory"
+  ],
+  "reliance industries / jio platforms": [
+    "PRV_JIO",
+    "Reliance Industries / Jio Platforms",
+    "sovereign_ai_factory"
+  ],
+  "ctrls datacenters": [
+    "PRV_CTRLS",
+    "CtrlS Datacenters",
+    "colocation_shell"
+  ],
+  "sify technologies (sify infinit spaces)": [
+    "PRV_SIFY",
+    "Sify Technologies",
+    "colocation_shell"
+  ],
+  "ntt global data centers india": [
+    "PRV_NTT",
+    "NTT Global / Communications",
+    "colocation_shell"
+  ],
+  "ntt communications": [
+    "PRV_NTT",
+    "NTT Global / Communications",
+    "neocloud"
+  ],
+  "adaniconnex": [
+    "PRV_ADANI",
+    "AdaniConneX",
+    "colocation_shell"
+  ],
+  "sharon ai": [
+    "PRV_SHARON",
+    "Sharon AI",
+    "neocloud"
+  ],
+  "firmus": [
+    "PRV_FIRMUS",
+    "Firmus Technologies",
+    "neocloud"
+  ],
+  "firmus technologies": [
+    "PRV_FIRMUS",
+    "Firmus Technologies",
+    "neocloud"
+  ],
+  "softbank": [
+    "PRV_SOFTBANK",
+    "SoftBank Corp.",
+    "sovereign_ai_factory"
+  ],
+  "softbank corp.": [
+    "PRV_SOFTBANK",
+    "SoftBank Corp.",
+    "sovereign_ai_factory"
+  ],
+  "kddi": [
+    "PRV_KDDI",
+    "KDDI",
+    "sovereign_ai_factory"
+  ],
+  "singtel / nxera": [
+    "PRV_SINGTEL",
+    "Singtel / Nxera",
+    "sovereign_ai_factory"
+  ],
+  "ytl power / ytl ai labs": [
+    "PRV_YTL",
+    "YTL Power / YTL AI Labs",
+    "sovereign_ai_factory"
+  ],
+  "fpt ai factory": [
+    "PRV_FPT",
+    "FPT Smart Cloud",
+    "sovereign_ai_factory"
+  ],
+  "fpt smart cloud": [
+    "PRV_FPT",
+    "FPT Smart Cloud",
+    "sovereign_ai_factory"
+  ],
+  "core42/g42": [
+    "PRV_G42",
+    "G42 / Core42",
+    "sovereign_ai_factory"
+  ],
+  "core42": [
+    "PRV_G42",
+    "G42 / Core42",
+    "sovereign_ai_factory"
+  ],
+  "g42": [
+    "PRV_G42",
+    "G42 / Core42",
+    "sovereign_ai_factory"
+  ],
+  "g42 / core42 & khazna data centers": [
+    "PRV_G42",
+    "G42 / Core42",
+    "sovereign_ai_factory"
+  ],
+  "humain (pif saudi ai champion)": [
+    "PRV_HUMAIN",
+    "HUMAIN (PIF Saudi Arabia)",
+    "sovereign_ai_factory"
+  ],
+  "center3 (stc) & aramco digital": [
+    "PRV_CENTER3",
+    "center3 (STC) & Aramco Digital",
+    "colocation_shell"
+  ],
+  "indosat": [
+    "PRV_INDOSAT",
+    "Indosat / Lintasarta GPU Merdeka",
+    "sovereign_ai_factory"
+  ],
+  "lintasarta gpu merdeka": [
+    "PRV_INDOSAT",
+    "Indosat / Lintasarta GPU Merdeka",
+    "sovereign_ai_factory"
+  ],
+  "coreweave": [
+    "PRV_COREWEAVE",
+    "CoreWeave",
+    "neocloud"
+  ],
+  "nebius": [
+    "PRV_NEBIUS",
+    "Nebius",
+    "neocloud"
+  ],
+  "nscale": [
+    "PRV_NSCALE",
+    "Nscale",
+    "neocloud"
+  ],
+  "lambda": [
+    "PRV_LAMBDA",
+    "Lambda",
+    "neocloud"
+  ],
+  "crusoe": [
+    "PRV_CRUSOE",
+    "Crusoe",
+    "neocloud"
+  ],
+  "cipher mining": [
+    "PRV_CIPHER",
+    "Cipher Digital (Mining)",
+    "colocation_shell"
+  ],
+  "ai xpv platform": [
+    "PRV_AIXPV",
+    "AI XPV Platform",
+    "colocation_shell"
+  ],
+  "verda/datacrunch": [
+    "PRV_VERDA",
+    "Verda (formerly DataCrunch)",
+    "neocloud"
+  ],
+  "nexgen cloud": [
+    "PRV_NEXGEN",
+    "NexGen Cloud (Hyperstack)",
+    "neocloud"
+  ],
+  "northern data": [
+    "PRV_NORTHERN",
+    "Northern Data (Taiga Cloud)",
+    "neocloud"
+  ],
+  "voltage park": [
+    "PRV_VOLTAGE",
+    "Voltage Park",
+    "neocloud"
+  ],
+  "aws": [
+    "PRV_AWS",
+    "Amazon / AWS",
+    "hyperscaler"
+  ],
+  "amazon": [
+    "PRV_AWS",
+    "Amazon / AWS",
+    "hyperscaler"
+  ],
+  "google": [
+    "PRV_GOOGLE",
+    "Google Cloud",
+    "hyperscaler"
+  ],
+  "google cloud": [
+    "PRV_GOOGLE",
+    "Google Cloud",
+    "hyperscaler"
+  ],
+  "microsoft": [
+    "PRV_MSFT",
+    "Microsoft Azure",
+    "hyperscaler"
+  ],
+  "azure": [
+    "PRV_MSFT",
+    "Microsoft Azure",
+    "hyperscaler"
+  ],
+  "oracle": [
+    "PRV_ORACLE",
+    "Oracle Cloud",
+    "hyperscaler"
+  ],
+  "meta": [
+    "PRV_META",
+    "Meta",
+    "captive_intel"
+  ],
+  "spacexai": [
+    "PRV_SPACEXAI",
+    "SpaceXAI (xAI)",
+    "captive_intel"
+  ],
+  "bytedance": [
+    "PRV_BYTEDANCE",
+    "ByteDance",
+    "captive_intel"
+  ],
+  "mistral ai": [
+    "PRV_MISTRAL",
+    "Mistral AI",
+    "captive_intel"
+  ],
+  "huawei": [
+    "PRV_HUAWEI",
+    "Huawei",
+    "captive_intel"
+  ],
+  "alibaba": [
+    "PRV_ALIBABA",
+    "Alibaba",
+    "captive_intel"
+  ],
+  "china unicom": [
+    "PRV_CU",
+    "China Unicom",
+    "captive_intel"
+  ],
+  "china mobile": [
+    "PRV_CM",
+    "China Mobile",
+    "captive_intel"
+  ],
+  "vast ai": [
+    "PRV_VASTAI",
+    "Vast AI",
+    "depin_marketplace"
+  ],
+  "runpod": [
+    "PRV_RUNPOD",
+    "Runpod",
+    "depin_marketplace"
+  ],
+  "akash network": [
+    "PRV_AKASH",
+    "Akash Network",
+    "depin_marketplace"
+  ],
+  "io.net": [
+    "PRV_IONET",
+    "IO.net",
+    "depin_marketplace"
+  ],
+  "aethir": [
+    "PRV_AETHIR",
+    "Aethir",
+    "depin_marketplace"
+  ],
+  "spheron": [
+    "PRV_SPHERON",
+    "Spheron",
+    "depin_marketplace"
+  ],
+  "saladcloud": [
+    "PRV_SALAD",
+    "SaladCloud",
+    "depin_marketplace"
+  ],
+  "tensordock": [
+    "PRV_TENSORDOCK",
+    "TensorDock",
+    "depin_marketplace"
+  ],
+  "fluence cloud": [
+    "PRV_FLUENCE",
+    "Fluence Cloud",
+    "depin_marketplace"
+  ],
+  "lium": [
+    "PRV_LIUM",
+    "Lium",
+    "depin_marketplace"
+  ],
+  "prime intellect": [
+    "PRV_PRIMEINT",
+    "Prime Intellect",
+    "depin_marketplace"
+  ]
+}

@@ -1,0 +1,70 @@
+# AGENTS.md — Global AI Factory Atlas (ESDS Software Solution)
+
+Persistent workspace rules, commands, and architecture boundaries for coding agents (Antigravity, Claude Opus 5.5, etc.).
+
+## 1. Mission & Storage Boundary (STRICT)
+- Workspace root: `d:\AI_Factories\` (repo root: `AI_Factories/`).
+- **STRICTLY READ-ONLY (`data/`):** Never overwrite, delete, migrate, or write runtime state into `data/processed/atlas.db` or `data/processed/map_pins.geojson`.
+  - Always open `atlas.db` in SQLite read-only URI mode using:
+    `Path(db_path).resolve().as_uri() + "?mode=ro"` (`uri=True`).
+- **Read-Write Runtime Database (`backend/app_state.db`):** All user-created client briefs, blind RFQs, vendor quotes, and pilot benchmarks live here. Auto-initialized on FastAPI startup with WAL mode and foreign keys enabled.
+
+## 2. Exact Verified Commands (Windows PowerShell 5.1)
+Python `3.12.10` + `uv` are on `PATH`. Node `v24.24.0` / `npm 11.21.3` are installed via `fnm` (add to session `PATH` if `node` is not found):
+
+```powershell
+# Add fnm Node v24 to PATH (when not already loaded by shell)
+$env:PATH = "$env:APPDATA\fnm\node-versions\v24.24.0\installation;$env:PATH"
+
+# Backend virtual environment & dependencies
+uv venv .venv --python 3.12
+uv pip install --python .venv\Scripts\python.exe -r backend\requirements.txt
+
+# Run automated backend tests (must stay 100% passing)
+.\.venv\Scripts\python.exe -m pytest -v
+
+# Start Backend API (port 8000; fallback to 8010 if Docker Desktop occupies 8000)
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --port 8000
+# Fallback when port 8000 is occupied:
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8010
+
+# Install & build Frontend
+cd frontend
+npm.cmd install
+npm.cmd run build
+
+# Start Frontend dev server (port 5173; pass VITE_API_URL when using backend port 8010)
+npm.cmd run dev -- --port 5173
+# Example wired to fallback backend port 8010:
+$env:VITE_API_URL = "http://127.0.0.1:8010"; npm.cmd run dev -- --port 5173 --host 127.0.0.1
+```
+
+## 3. Non-Negotiable Data & Business Guardrails
+1. **Matchability isolation:** Never recommend `is_matchable = 0` (`captive_intel`, `depin_marketplace`, `consumer_only_cloud`) in default matchmaking. **NEVER** recommend `captive_intel` under any flag or toggle.
+2. **Pricing hygiene:** Always query `compute_offerings WHERE is_outlier_flagged = 0` for TCO, min/median prices, rankings, and exports. Flagged rows (68 total) appear ONLY in the Facility Dossier collapsible warning table with `flag_reason`.
+3. **Interconnect rule:** `interconnect = 'unverified_confirm_rfq'` (1,012 rows) must NEVER be treated as "No InfiniBand" or disqualify a provider. Always display `"Confirm via RFQ"` and include it in generated Blind RFQ checklists.
+4. **Coordinate honesty:** Always display `coord_precision` in the Facility Dossier (`city_county_verified`, `exact_city`, `amcompute_region_centroid`, `metro_hub`, `capital_country_level`, `hq_verified`). Do NOT fabricate coordinates for the 91 unmapped providers (`has_map_pin = 0`).
+5. **Overlapping metro coordinates:** 8 exact `(lat, lng)` coordinates host 2–3 distinct facilities each (`Mumbai`, `Noida`, `Sydney`, `India centroid`, `New York`, `Vienna`, `Frankfurt`, `Amsterdam`). Map click handlers must use `map.queryRenderedFeatures` multi-pin popovers so every site is reachable.
+6. **No fabricated nulls:** When `energized_mw`, `peak_planned_mw`, or pricing is `NULL`, display `"Undisclosed"` / `"Undisclosed / Tier III Operational"` or `"Enterprise Quote"` cleanly — never `0 MW` or `$0.00`.
+7. **ESDS Display HQ Override (read-only safe):** In `atlas.db`, `PRV_ESDS.hq_country` is derived from `ESDS_001` (`Australia`). Without mutating `atlas.db`, the API display layer presents `PRV_ESDS` HQ as `Nashik, India (7 India DCs + Sydney AI Factory)`.
+8. **Superchip Physics Aliasing:** `GB200`, `GB300`, `GH200`, `H100 PCIe / NVL`, and `A100 40GB` lack direct rows in `chip_specs.amcompute_gpu_label`. `engine.py` explicitly maps them via `CHIP_PHYSICS_ALIASES` and reports the alias note in `sizing_output`.
+9. **TCO Commitment Priority Chain:** `reserved_3yr_plus → reserved_2yr → reserved_1yr → reserved_short → reserved_unspecified → on_demand`.
+10. **FastAPI Route Ordering:** In `backend/routers/deal_routes.py`, register `/api/rfq/list` and `/api/rfq/token/{token}` **before** `/api/rfq/{rfq_id}`.
+11. **Mandatory Footer Attribution:** Always display `Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · ESDS` sourced from `/api/attribution`.
+
+## 4. Module Boundaries (Phase 1 + Phase 2)
+- `backend/db.py`: RO `atlas.db` URI helper + RW `app_state.db` schema (`client_briefs`, `rfq_packs`, `rfq_dispatches`, `pilot_benchmarks`, `partner_submissions`, `live_facility_overlays`), idempotent 3-brief seed, `next_live_facility_id`, `make_live_provider_id`, and centralized read-time merge `load_merged_facilities(atlas_conn, state_conn)` (always preserving canonical `supply_bucket` and `is_matchable` from `atlas.db`).
+- `backend/schemas.py`: Strict Pydantic v2 request/response models incl. `QuoteEvaluation`, `PricingModelStats`, `BrokerageSimulationRequest`/`Result`, `PartnerSubmissionCreate`, `PartnerReviewRequest`.
+- `backend/pricing_ml.py`: Deterministic in-memory Ridge-on-`log1p` Fair-Market Quote ML evaluator trained from exact **1,021** clean `atlas.db` rows (`is_outlier_flagged = 0`), strict `amcompute_gpu_label` physics join (**327** median-imputed rows), 5-fold CV stats (`R² ≈ 0.776`), and `normalize_commitment_tier`.
+- `backend/engine.py`: 100% deterministic workload compiler, hard filter gate, 5-dim Fit Score, ESDS Native elevation (<= 10.0 pt gap), Partner-Verified Live overlay boosts (`+10` trust, readiness/interconnect/live rate), Hybrid 2-region split detector + GeoJSON arc, 3-year Rent vs Turnkey Build TCO, and `compute_brokerage_margin(req)` (single source of truth for margin-over-revenue GM% & SWARAJ attach stack).
+- `backend/rfp_parser.py`: `pypdf` extraction + optional Gemini/Groq LLM extraction + guaranteed deterministic regex/keyword fallback.
+- `backend/exporter.py`: `openpyxl` styled Commercial BoQ generator (`3` client-safe sheets by default; optional `4th` internal tab `ESDS Brokerage Margin` with live Excel formulas when `brokerage_scenario` is supplied).
+- `backend/routers/`: `map_routes.py`, `match_routes.py`, `deal_routes.py` (`/api/pricing/evaluate-quote`, `/api/pricing/model-stats`, `/api/brokerage/simulate`, `/api/rfq/*`, `/api/benchmarks`, `/api/export/boq`), `partner_routes.py` (`/api/partners/submissions`, `/api/partners/overlays`, approve/reject/delete with `400`/`409`/`422` guards & complete upsert on repeat claims), `analytics_routes.py`.
+- `frontend/src/`: React 18 + Vite + Tailwind CSS v3 + MapLibre GL JS (**CARTO Positron Light** default + **CARTO Dark Matter** toggle, uniform normal-sized solid pins with ESDS sole green) + Recharts + Lucide icons. Default **Crisp Light** (`#F8FAFC`/`#FFFFFF`/`#E2E8F0`/`#0F172A`) + 1-click **Dark** Onyx & Champagne (`#0C0B0A`/`#161412`/`#D6B472`).
+- **Local Demo Auth Honesty:** `Partner Ops` approvals run in `Internal Demo Mode (ESDS Ops Review)` without enterprise OAuth/OIDC — no fake login screens.
+- `tests/`: `test_data_guardrails.py`, `test_engine.py`, `test_api.py`, `test_phase2.py`.
+- **Active Local Ports:** Backend runs on `http://127.0.0.1:8010` (fallback because Docker Desktop occupies `8000`). Frontend runs on `http://127.0.0.1:5173` with `VITE_API_URL=http://127.0.0.1:8010`.
+
+## 5. CORS & SPA Routing
+- Backend CORS allows `http://localhost:5173` and `http://127.0.0.1:5173` (plus `CORS_ORIGINS` env override).
+- `frontend/vite.config.js` configures `worker: { format: 'es' }` for MapLibre GL JS and SPA fallback for direct refreshes on `/vendor-quote/:token` and `/partner-claim`.

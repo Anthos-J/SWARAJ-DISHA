@@ -1,0 +1,606 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, BadgeCheck, CheckCircle2, Info, MapPin, ShieldCheck, Zap } from 'lucide-react';
+import { api } from '../api/client';
+
+const GPU_OPTIONS = [
+  'B300',
+  'GB300',
+  'B200',
+  'GB200',
+  'H200',
+  'H100 SXM',
+  'H100 PCIe / NVL',
+  'MI355X',
+  'MI350X',
+  'MI325X',
+  'MI300X',
+  'A100 80GB',
+  'L40S',
+];
+
+const COMMITMENT_OPTIONS = [
+  { value: 'reserved_3yr_plus', label: '3-Year+ Reserved' },
+  { value: 'reserved_2yr', label: '2-Year Reserved' },
+  { value: 'reserved_1yr', label: '1-Year Reserved' },
+  { value: 'reserved_short', label: 'Short-Term Reserved' },
+  { value: 'on_demand', label: 'On-Demand / Flexible' },
+  { value: 'spot', label: 'Spot / Preemptible' },
+];
+
+const INTERCONNECT_OPTIONS = [
+  'InfiniBand',
+  'NVLink',
+  'RoCE / Ethernet',
+  'unverified_confirm_rfq',
+];
+
+export default function PartnerClaimPage() {
+  const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+  const preFacilityId = params.get('facility_id') || '';
+  const preProviderId = params.get('provider_id') || '';
+
+  const initialType = preFacilityId
+    ? 'claim_existing_pin'
+    : preProviderId
+    ? 'map_unmapped_provider'
+    : 'new_facility';
+
+  const [submissionType, setSubmissionType] = useState(initialType);
+  const [form, setForm] = useState({
+    facility_id: preFacilityId,
+    provider_id: preProviderId,
+    provider_name: '',
+    site_name: '',
+    supply_bucket: 'neocloud',
+    country: '',
+    city_or_region: '',
+    lat: '',
+    lng: '',
+    available_gpu_model: 'B300',
+    available_gpu_count: '64',
+    wholesale_usd_hr: '',
+    commitment_offered: 'reserved_3yr_plus',
+    handover_weeks: '4',
+    interconnect_confirmed: 'InfiniBand',
+    energized_mw_live: '',
+    cooling_type: 'Direct Liquid Cooling (DLC)',
+    compliance_notes: '',
+    contact_name: '',
+    contact_email: '',
+    evidence_url: '',
+  });
+
+  const [liveEval, setLiveEval] = useState(null);
+  const [evalLoading, setEvalLoading] = useState(false);
+  const [prefillNote, setPrefillNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [receipt, setReceipt] = useState(null);
+
+  // Pre-fill context when arriving from Facility Dossier or Pricing Directory
+  useEffect(() => {
+    if (preFacilityId) {
+      api
+        .getFacility(preFacilityId)
+        .then((dos) => {
+          const f = dos.facility;
+          setForm((prev) => ({
+            ...prev,
+            facility_id: f.facility_id,
+            provider_id: f.provider_id,
+            provider_name: f.provider_name || '',
+            site_name: f.site_name || '',
+            supply_bucket: f.supply_bucket || 'neocloud',
+            country: f.country || '',
+            city_or_region: f.city_or_region || '',
+            lat: f.lat != null ? String(f.lat) : '',
+            lng: f.lng != null ? String(f.lng) : '',
+          }));
+          setPrefillNote(`Pre-filled from verified atlas pin ${f.facility_id} (${f.provider_name}).`);
+        })
+        .catch(() => {});
+    } else if (preProviderId) {
+      api
+        .getProviders({ search: preProviderId })
+        .then((res) => {
+          const p = (res.providers || []).find((x) => x.provider_id === preProviderId);
+          if (p) {
+            setForm((prev) => ({
+              ...prev,
+              provider_id: p.provider_id,
+              provider_name: p.provider_name || '',
+              site_name: `${p.provider_name} — Primary GPU Hub`,
+              supply_bucket: p.supply_bucket || 'neocloud',
+            }));
+            setPrefillNote(
+              `Pre-filled unmapped provider ${p.provider_id} (${p.provider_name} · ${p.supply_bucket}). Enter exact verified site coordinates.`
+            );
+          }
+        })
+        .catch(() => {});
+    }
+  }, [preFacilityId, preProviderId]);
+
+  // 300ms debounced live Fair-Market Quote preview
+  useEffect(() => {
+    const rate = Number(form.wholesale_usd_hr);
+    if (!form.wholesale_usd_hr || !Number.isFinite(rate) || rate <= 0) {
+      setLiveEval(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setEvalLoading(true);
+      api
+        .evaluateQuote({
+          gpu_label: form.available_gpu_model,
+          commitment_tier: form.commitment_offered,
+          quoted_usd_hr: rate,
+          interconnect: form.interconnect_confirmed,
+          supply_bucket: form.supply_bucket || 'neocloud',
+        })
+        .then(setLiveEval)
+        .catch(() => setLiveEval(null))
+        .finally(() => setEvalLoading(false));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [
+    form.wholesale_usd_hr,
+    form.available_gpu_model,
+    form.commitment_offered,
+    form.interconnect_confirmed,
+    form.supply_bucket,
+  ]);
+
+  const setField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const payload = {
+        submission_type: submissionType,
+        facility_id: submissionType === 'claim_existing_pin' ? form.facility_id.trim() || null : null,
+        provider_id: submissionType === 'map_unmapped_provider' ? form.provider_id.trim() || null : form.provider_id.trim() || null,
+        provider_name: form.provider_name.trim() || null,
+        site_name: form.site_name.trim() || null,
+        supply_bucket: form.supply_bucket,
+        country: form.country.trim() || null,
+        city_or_region: form.city_or_region.trim() || null,
+        lat: form.lat !== '' ? Number(form.lat) : null,
+        lng: form.lng !== '' ? Number(form.lng) : null,
+        available_gpu_model: form.available_gpu_model,
+        available_gpu_count: Number(form.available_gpu_count),
+        wholesale_usd_hr: form.wholesale_usd_hr !== '' ? Number(form.wholesale_usd_hr) : null,
+        commitment_offered: form.commitment_offered,
+        handover_weeks: form.handover_weeks !== '' ? Number(form.handover_weeks) : null,
+        interconnect_confirmed: form.interconnect_confirmed,
+        energized_mw_live: form.energized_mw_live !== '' ? Number(form.energized_mw_live) : null,
+        cooling_type: form.cooling_type.trim() || null,
+        compliance_notes: form.compliance_notes.trim() || null,
+        contact_name: form.contact_name.trim(),
+        contact_email: form.contact_email.trim(),
+        evidence_url: form.evidence_url.trim() || null,
+      };
+      const res = await api.createPartnerSubmission(payload);
+      setReceipt(res);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verdictTone =
+    liveEval?.verdict === 'Strong Deal'
+      ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200'
+      : liveEval?.verdict === 'Fair Market'
+      ? 'border-blue-300 bg-blue-50 text-blue-900 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200'
+      : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200';
+
+  return (
+    <div className="min-h-screen bg-obsidian px-4 py-8 text-ivory">
+      <div className="mx-auto max-w-3xl space-y-5">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-champagne/40 bg-champagne/10">
+              <Zap className="h-5 w-5 text-champagne" />
+            </div>
+            <div>
+              <h1 className="font-display text-xl font-semibold text-ivory">
+                Partner Capacity Onboarding — Claim Your Pin
+              </h1>
+              <p className="text-xs text-muted">
+                Submit live GPU availability, wholesale pricing &amp; verified coordinates to ESDS Global AI Factory Atlas
+              </p>
+            </div>
+          </div>
+          <a
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-panel px-3 py-1.5 text-xs font-medium text-ivory hover:border-champagne/60"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Atlas
+          </a>
+        </div>
+
+        {receipt ? (
+          <div className="rounded-2xl border border-emerald-300 bg-panel p-8 text-center space-y-3 dark:border-emerald-500/50">
+            <CheckCircle2 className="mx-auto h-11 w-11 text-emerald-600 dark:text-emerald-400" />
+            <h2 className="font-display text-xl font-semibold text-ivory">
+              Submission Received for Verification
+            </h2>
+            <div className="inline-block rounded-lg border border-hairline bg-obsidian px-3 py-1 font-mono text-xs text-champagne">
+              Submission ID: {receipt.submission.submission_id}
+            </div>
+            <p className="mx-auto max-w-md text-xs text-muted">
+              Queued for ESDS Ops verification — will go live on the atlas upon approval.
+            </p>
+            {receipt.fair_price_eval && (
+              <div className="mx-auto max-w-sm rounded-lg border border-hairline bg-obsidian p-3 text-xs">
+                Initial Fair-Market Benchmark:{' '}
+                <strong className="font-mono text-champagne">
+                  {receipt.fair_price_eval.verdict} ({receipt.fair_price_eval.delta_pct > 0 ? '+' : ''}
+                  {receipt.fair_price_eval.delta_pct.toFixed(1)}%)
+                </strong>{' '}
+                vs. ${Number(receipt.fair_price_eval.benchmark_usd_hr).toFixed(2)}/hr
+              </div>
+            )}
+            <div className="flex justify-center gap-2 pt-2">
+              <a
+                href="/"
+                className="rounded-lg bg-ctaBg px-4 py-2 text-xs font-semibold text-ctaFg hover:bg-ctaHover"
+              >
+                Return to Global AI Factory Atlas
+              </a>
+              <button
+                onClick={() => {
+                  setReceipt(null);
+                  setError(null);
+                }}
+                className="rounded-lg border border-hairline bg-obsidian px-4 py-2 text-xs text-ivory hover:border-champagne/60"
+              >
+                Submit Another Facility
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="rounded-2xl border border-hairline bg-panel p-5 space-y-5 shadow-sm">
+            {/* Submission Type Selector */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                Submission Type
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {[
+                  { id: 'claim_existing_pin', title: 'Claim Existing Facility', desc: 'Attach live GPUs & rate card' },
+                  { id: 'map_unmapped_provider', title: 'Map Unmapped Cloud', desc: 'Pin one of the 91 AmCompute clouds' },
+                  { id: 'new_facility', title: 'Register New AI Factory', desc: 'Add a brand-new provider / campus' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSubmissionType(opt.id)}
+                    className={`rounded-xl border p-3 text-left transition-colors ${
+                      submissionType === opt.id
+                        ? 'border-champagne bg-champagne/10'
+                        : 'border-hairline bg-obsidian/60 hover:bg-elevated/60'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold text-ivory">{opt.title}</div>
+                    <div className="mt-0.5 text-[10px] text-muted">{opt.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {prefillNote && (
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200">
+                <BadgeCheck className="h-4 w-4 shrink-0" />
+                <span>{prefillNote}</span>
+              </div>
+            )}
+
+            {error && (
+              <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
+                {error}
+              </div>
+            )}
+
+            {/* Identity & Coordinates */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {submissionType === 'claim_existing_pin' && (
+                <Field label="Existing Facility ID *" required>
+                  <input
+                    required
+                    placeholder="e.g. IND_003"
+                    value={form.facility_id}
+                    onChange={(e) => setField('facility_id', e.target.value)}
+                    className={inputCls}
+                  />
+                </Field>
+              )}
+              {submissionType === 'map_unmapped_provider' && (
+                <Field label="Atlas Provider ID *" required>
+                  <input
+                    required
+                    placeholder="e.g. PRV_VERDA"
+                    value={form.provider_id}
+                    onChange={(e) => setField('provider_id', e.target.value)}
+                    className={inputCls}
+                  />
+                </Field>
+              )}
+              <Field label="Provider Name *">
+                <input
+                  required={submissionType === 'new_facility'}
+                  placeholder="e.g. Verda Cloud"
+                  value={form.provider_name}
+                  onChange={(e) => setField('provider_name', e.target.value)}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Site / Campus Name *">
+                <input
+                  required={submissionType === 'new_facility'}
+                  placeholder="e.g. Helsinki Hydro Pod 1"
+                  value={form.site_name}
+                  onChange={(e) => setField('site_name', e.target.value)}
+                  className={inputCls}
+                />
+              </Field>
+              {submissionType === 'new_facility' && (
+                <Field label="Supply Bucket">
+                  <select
+                    value={form.supply_bucket}
+                    onChange={(e) => setField('supply_bucket', e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="neocloud">Neocloud</option>
+                    <option value="sovereign_ai_factory">Sovereign AI Factory</option>
+                    <option value="colocation_shell">Colocation Shell</option>
+                    <option value="turnkey_oem">Turnkey OEM</option>
+                    <option value="hyperscaler">Hyperscaler</option>
+                  </select>
+                </Field>
+              )}
+              <Field label="Country *">
+                <input
+                  required={submissionType !== 'claim_existing_pin'}
+                  placeholder="e.g. Finland"
+                  value={form.country}
+                  onChange={(e) => setField('country', e.target.value)}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="City / Region *">
+                <input
+                  required={submissionType !== 'claim_existing_pin'}
+                  placeholder="e.g. Helsinki"
+                  value={form.city_or_region}
+                  onChange={(e) => setField('city_or_region', e.target.value)}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label={submissionType === 'claim_existing_pin' ? 'Latitude (auto from pin)' : 'Latitude (-90..90) *'}>
+                <input
+                  required={submissionType !== 'claim_existing_pin'}
+                  type="number"
+                  step="any"
+                  min="-90"
+                  max="90"
+                  placeholder="e.g. 60.1699"
+                  value={form.lat}
+                  onChange={(e) => setField('lat', e.target.value)}
+                  className={`${inputCls} font-mono`}
+                />
+              </Field>
+              <Field label={submissionType === 'claim_existing_pin' ? 'Longitude (auto from pin)' : 'Longitude (-180..180) *'}>
+                <input
+                  required={submissionType !== 'claim_existing_pin'}
+                  type="number"
+                  step="any"
+                  min="-180"
+                  max="180"
+                  placeholder="e.g. 24.9384"
+                  value={form.lng}
+                  onChange={(e) => setField('lng', e.target.value)}
+                  className={`${inputCls} font-mono`}
+                />
+              </Field>
+            </div>
+
+            {/* Live Capacity & Pricing */}
+            <div className="border-t border-hairline pt-4 space-y-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-champagne">
+                <MapPin className="h-3.5 w-3.5" />
+                Live Available Capacity &amp; Wholesale Pricing
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Field label="GPU Model *">
+                  <select
+                    value={form.available_gpu_model}
+                    onChange={(e) => setField('available_gpu_model', e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  >
+                    {GPU_OPTIONS.map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Available GPU Count *">
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    max="131072"
+                    value={form.available_gpu_count}
+                    onChange={(e) => setField('available_gpu_count', e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  />
+                </Field>
+                <Field label="Wholesale Rate (USD/GPU-hr)">
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.05"
+                    placeholder="e.g. 4.80"
+                    value={form.wholesale_usd_hr}
+                    onChange={(e) => setField('wholesale_usd_hr', e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  />
+                </Field>
+                <Field label="Commitment Tier">
+                  <select
+                    value={form.commitment_offered}
+                    onChange={(e) => setField('commitment_offered', e.target.value)}
+                    className={inputCls}
+                  >
+                    {COMMITMENT_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Handover Lead Time (Weeks)">
+                  <input
+                    type="number"
+                    min="0"
+                    max="260"
+                    value={form.handover_weeks}
+                    onChange={(e) => setField('handover_weeks', e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  />
+                </Field>
+                <Field label="Confirmed Interconnect">
+                  <select
+                    value={form.interconnect_confirmed}
+                    onChange={(e) => setField('interconnect_confirmed', e.target.value)}
+                    className={inputCls}
+                  >
+                    {INTERCONNECT_OPTIONS.map((ic) => (
+                      <option key={ic} value={ic}>
+                        {ic === 'unverified_confirm_rfq' ? 'Confirm via RFQ' : ic}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Live Energized MW (Optional)">
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    placeholder="Leave blank if undisclosed"
+                    value={form.energized_mw_live}
+                    onChange={(e) => setField('energized_mw_live', e.target.value)}
+                    className={`${inputCls} font-mono`}
+                  />
+                </Field>
+                <Field label="Cooling Type">
+                  <input
+                    value={form.cooling_type}
+                    onChange={(e) => setField('cooling_type', e.target.value)}
+                    className={inputCls}
+                  />
+                </Field>
+                <Field label="Compliance / Certifications">
+                  <input
+                    placeholder="e.g. RBI; MeitY; ISO27001"
+                    value={form.compliance_notes}
+                    onChange={(e) => setField('compliance_notes', e.target.value)}
+                    className={inputCls}
+                  />
+                </Field>
+              </div>
+
+              {/* Live Fair-Market ML Preview */}
+              {(evalLoading || liveEval) && (
+                <div className={`rounded-xl border p-3 text-xs ${liveEval ? verdictTone : 'border-hairline bg-obsidian text-muted'}`}>
+                  {evalLoading && !liveEval ? (
+                    <span>Scoring rate against clean market benchmark…</span>
+                  ) : liveEval ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Info className="h-4 w-4 shrink-0" />
+                        <span>
+                          Live Market Benchmark: <strong>{liveEval.verdict}</strong>{' '}
+                          <span className="font-mono">
+                            ({liveEval.delta_pct > 0 ? '+' : ''}
+                            {liveEval.delta_pct.toFixed(1)}% vs ${Number(liveEval.benchmark_usd_hr).toFixed(2)}/hr)
+                          </span>
+                        </span>
+                      </div>
+                      <span className="font-mono text-[10px] opacity-85">
+                        {liveEval.method === 'empirical_plus_ml'
+                          ? `n=${liveEval.sample_count} · IQR $${liveEval.p25_usd_hr}–$${liveEval.p75_usd_hr}`
+                          : `Ridge ML (CV R²=${liveEval.model_cv_r2})`}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </div>
+
+            {/* Contact & Evidence */}
+            <div className="border-t border-hairline pt-4 space-y-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                Verification Contact &amp; Evidence
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Field label="Contact Name *">
+                  <input
+                    required
+                    placeholder="Full name"
+                    value={form.contact_name}
+                    onChange={(e) => setField('contact_name', e.target.value)}
+                    className={inputCls}
+                  />
+                </Field>
+                <Field label="Work Email *">
+                  <input
+                    required
+                    type="email"
+                    placeholder="ops@company.com"
+                    value={form.contact_email}
+                    onChange={(e) => setField('contact_email', e.target.value)}
+                    className={inputCls}
+                  />
+                </Field>
+                <Field label="Evidence / Spec URL (https://)">
+                  <input
+                    type="url"
+                    placeholder="https://company.com/datacenter"
+                    value={form.evidence_url}
+                    onChange={(e) => setField('evidence_url', e.target.value)}
+                    className={inputCls}
+                  />
+                </Field>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-lg bg-ctaBg py-2.5 text-sm font-semibold text-ctaFg hover:bg-ctaHover disabled:opacity-50 transition-colors"
+            >
+              {busy ? 'Submitting to ESDS Ops Queue…' : 'Submit Verified Capacity for Review'}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const inputCls =
+  'h-9 w-full rounded-lg border border-hairline bg-obsidian px-2.5 text-xs text-ivory placeholder:text-muted/70 focus:border-champagne/60 focus:outline-none';
+
+function Field({ label, children }) {
+  return (
+    <label className="block space-y-1">
+      <span className="text-[11px] font-medium text-muted">{label}</span>
+      {children}
+    </label>
+  );
+}

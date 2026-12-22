@@ -1,0 +1,290 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api } from '../api/client';
+
+const AtlasContext = createContext(null);
+const SHORTLIST_STORAGE_KEY = 'esds_atlas_shortlist_v1';
+const THEME_STORAGE_KEY = 'esds_atlas_theme_v1';
+
+export const DEFAULT_FILTERS = {
+  buckets: [],
+  country: '',
+  gpu: '',
+  energized_only: false,
+  show_captive: false,
+  show_depin: false,
+  show_consumer: false,
+  search: '',
+};
+
+export function AtlasProvider({ children }) {
+  const [activeView, setActiveView] = useState('map'); // 'map' | 'compare' | 'directory' | 'radar'
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [mapData, setMapData] = useState({ type: 'FeatureCollection', features: [], meta: null });
+  const [mapLoading, setMapLoading] = useState(false);
+  const [mapError, setMapError] = useState(null);
+
+  const [selectedFacilityId, setSelectedFacilityId] = useState(null);
+  const [navIndex, setNavIndex] = useState(0);
+  const [flyTarget, setFlyTarget] = useState(null);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+  const [showCityLabels, setShowCityLabels] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  }, []);
+
+  const [briefModalOpen, setBriefModalOpen] = useState(false);
+  const [activeMatch, setActiveMatch] = useState(null); // MatchResponse from /api/briefs/match
+  const [matchRailOpen, setMatchRailOpen] = useState(false);
+
+  const [shortlistIds, setShortlistIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SHORTLIST_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed.slice(0, 5);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [];
+  });
+
+  const [activeRfqId, setActiveRfqId] = useState(null);
+  const [pendingSubmissionsCount, setPendingSubmissionsCount] = useState(0);
+  const [brokerageSeedRate, setBrokerageSeedRate] = useState(null);
+  const [attribution, setAttribution] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const refreshPendingSubmissions = useCallback(async () => {
+    try {
+      const res = await api.listPartnerSubmissions('pending_review');
+      setPendingSubmissionsCount(Number(res.pending_count ?? res.count ?? 0));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const showToast = useCallback((message, tone = 'info') => {
+    setToast({ id: Date.now(), message, tone });
+    window.setTimeout(() => {
+      setToast((prev) => (prev && Date.now() - prev.id >= 3400 ? null : prev));
+    }, 3600);
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SHORTLIST_STORAGE_KEY, JSON.stringify(shortlistIds));
+    } catch {
+      // ignore
+    }
+  }, [shortlistIds]);
+
+  const fetchMap = useCallback(async (activeFilters) => {
+    setMapLoading(true);
+    setMapError(null);
+    try {
+      const params = {
+        buckets: activeFilters.buckets.length ? activeFilters.buckets.join(',') : undefined,
+        country: activeFilters.country || undefined,
+        gpu: activeFilters.gpu || undefined,
+        energized_only: activeFilters.energized_only ? 'true' : undefined,
+        show_captive: activeFilters.show_captive ? 'true' : undefined,
+        show_depin: activeFilters.show_depin ? 'true' : undefined,
+        show_consumer: activeFilters.show_consumer ? 'true' : undefined,
+        search: activeFilters.search || undefined,
+      };
+      const data = await api.getMap(params);
+      setMapData(data);
+      setNavIndex(0);
+    } catch (err) {
+      setMapError(err.message || 'Failed to load map data');
+    } finally {
+      setMapLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => fetchMap(filters), 120);
+    return () => window.clearTimeout(timer);
+  }, [filters, fetchMap]);
+
+  useEffect(() => {
+    api.getAttribution().then(setAttribution).catch(() => {});
+    refreshPendingSubmissions();
+  }, [refreshPendingSubmissions]);
+
+  const refreshMap = useCallback(() => fetchMap(filters), [fetchMap, filters]);
+
+  const toggleBucket = useCallback((bucket) => {
+    setFilters((prev) => {
+      const exists = prev.buckets.includes(bucket);
+      return {
+        ...prev,
+        buckets: exists ? prev.buckets.filter((b) => b !== bucket) : [...prev.buckets, bucket],
+      };
+    });
+  }, []);
+
+  const resetFilters = useCallback(() => {
+    setFilters(DEFAULT_FILTERS);
+  }, []);
+
+  const toggleShortlist = useCallback(
+    (facilityId) => {
+      setShortlistIds((prev) => {
+        if (prev.includes(facilityId)) {
+          showToast(`Removed ${facilityId} from shortlist`, 'muted');
+          return prev.filter((id) => id !== facilityId);
+        }
+        if (prev.length >= 5) {
+          showToast('Shortlist holds up to 5 facilities for comparison.', 'warn');
+          return prev;
+        }
+        showToast(`Added ${facilityId} to shortlist (${prev.length + 1}/5)`, 'success');
+        return [...prev, facilityId];
+      });
+    },
+    [showToast]
+  );
+
+  const loadTopMatchesIntoShortlist = useCallback(
+    (matches, count = 4) => {
+      const ids = matches.slice(0, count).map((m) => m.facility_id);
+      setShortlistIds(ids);
+      setActiveView('compare');
+      showToast(`Loaded top ${ids.length} matched facilities into TCO Comparison`, 'success');
+    },
+    [showToast]
+  );
+
+  const focusFacility = useCallback((facilityId, coords = null, zoom = 6.2) => {
+    setSelectedFacilityId(facilityId);
+    if (coords && Array.isArray(coords) && coords.length === 2) {
+      setFlyTarget({ lng: coords[0], lat: coords[1], zoom, ts: Date.now() });
+    }
+  }, []);
+
+  const navigateSite = useCallback(
+    (delta) => {
+      const feats = mapData.features || [];
+      if (!feats.length) return;
+      const next = (navIndex + delta + feats.length) % feats.length;
+      setNavIndex(next);
+      const feat = feats[next];
+      const [lng, lat] = feat.geometry.coordinates;
+      setSelectedFacilityId(feat.properties.facility_id);
+      setFlyTarget({ lng, lat, zoom: 5.5, ts: Date.now() });
+    },
+    [mapData.features, navIndex]
+  );
+
+  const clearMatchMode = useCallback(() => {
+    setActiveMatch(null);
+    setMatchRailOpen(false);
+    showToast('Cleared active match overlay', 'muted');
+  }, [showToast]);
+
+  const value = useMemo(
+    () => ({
+      activeView,
+      setActiveView,
+      filters,
+      setFilters,
+      toggleBucket,
+      resetFilters,
+      mapData,
+      mapLoading,
+      mapError,
+      selectedFacilityId,
+      setSelectedFacilityId,
+      focusFacility,
+      navIndex,
+      setNavIndex,
+      navigateSite,
+      flyTarget,
+      setFlyTarget,
+      theme,
+      setTheme,
+      toggleTheme,
+      showCityLabels,
+      setShowCityLabels,
+      briefModalOpen,
+      setBriefModalOpen,
+      activeMatch,
+      setActiveMatch,
+      matchRailOpen,
+      setMatchRailOpen,
+      clearMatchMode,
+      shortlistIds,
+      setShortlistIds,
+      toggleShortlist,
+      loadTopMatchesIntoShortlist,
+      activeRfqId,
+      setActiveRfqId,
+      pendingSubmissionsCount,
+      refreshPendingSubmissions,
+      refreshMap,
+      brokerageSeedRate,
+      setBrokerageSeedRate,
+      attribution,
+      toast,
+      showToast,
+    }),
+    [
+      activeView,
+      filters,
+      toggleBucket,
+      resetFilters,
+      mapData,
+      mapLoading,
+      mapError,
+      selectedFacilityId,
+      focusFacility,
+      navIndex,
+      navigateSite,
+      flyTarget,
+      theme,
+      toggleTheme,
+      showCityLabels,
+      briefModalOpen,
+      activeMatch,
+      matchRailOpen,
+      clearMatchMode,
+      shortlistIds,
+      toggleShortlist,
+      loadTopMatchesIntoShortlist,
+      activeRfqId,
+      pendingSubmissionsCount,
+      refreshPendingSubmissions,
+      refreshMap,
+      brokerageSeedRate,
+      attribution,
+      toast,
+      showToast,
+    ]
+  );
+
+  return <AtlasContext.Provider value={value}>{children}</AtlasContext.Provider>;
+}
+
+export function useAtlas() {
+  const ctx = useContext(AtlasContext);
+  if (!ctx) throw new Error('useAtlas must be used inside AtlasProvider');
+  return ctx;
+}

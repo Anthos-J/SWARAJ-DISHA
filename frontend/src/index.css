@@ -1,0 +1,130 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Crisp Neutral Studio Light Theme (DEFAULT) */
+:root {
+  color-scheme: light;
+  --bg-obsidian: 248 250 252;       /* #F8FAFC crisp studio slate */
+  --bg-panel: 255 255 255;          /* #FFFFFF elevated surfaces */
+  --bg-elevated: 241 245 249;       /* #F1F5F9 subtle header/bar tint */
+  --border-hairline: 226 232 240;   /* #E2E8F0 crisp 1px border */
+  --text-ivory: 15 23 42;           /* #0F172A primary ink */
+  --text-muted: 71 85 105;          /* #475569 secondary text */
+  --accent-champagne: 180 138 62;   /* #B48A3E subtle gold telemetry accent */
+  --btn-primary-bg: 15 23 42;       /* #0F172A deep slate CTA */
+  --btn-primary-hover: 30 41 59;    /* #1E293B hover */
+  --btn-primary-fg: 255 255 255;    /* #FFFFFF crisp white */
+  --shadow-panel: 0 6px 24px -8px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-glow: 0 1px 6px rgba(15, 23, 42, 0.14);
+}
+
+/* Onyx & Champagne Dark Mode (1-click toggle) */
+html.dark {
+  color-scheme: dark;
+  --bg-obsidian: 12 11 10;          /* #0C0B0A */
+  --bg-panel: 22 20 18;             /* #161412 */
+  --bg-elevated: 30 27 24;          /* #1E1B18 */
+  --border-hairline: 42 38 34;      /* #2A2622 */
+  --text-ivory: 245 242 235;        /* #F5F2EB */
+  --text-muted: 168 162 158;        /* #A8A29E */
+  --accent-champagne: 214 180 114;  /* #D6B472 */
+  --btn-primary-bg: 214 180 114;    /* #D6B472 */
+  --btn-primary-hover: 226 194 130; /* #E2C282 */
+  --btn-primary-fg: 12 11 10;       /* #0C0B0A */
+  --shadow-panel: 0 12px 40px -12px rgba(0, 0, 0, 0.75);
+  --shadow-glow: 0 0 0 1px rgba(214, 180, 114, 0.35), 0 0 24px rgba(214, 180, 114, 0.14);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: rgb(var(--bg-obsidian));
+    color: rgb(var(--text-ivory));
+    font-family: 'Inter', sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgb(var(--bg-obsidian));
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--border-hairline));
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--text-muted) / 0.55);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-input {
+  width: 100%;
+  height: 36px;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(var(--border-hairline));
+  background-color: rgb(var(--bg-obsidian));
+  padding: 0 0.75rem;
+  font-size: 0.75rem;
+  color: rgb(var(--text-ivory));
+  outline: none;
+}
+.atlas-input:focus {
+  border-color: rgb(var(--accent-champagne));
+}
+
+/* MapLibre controls adaptive styling */
+.maplibregl-ctrl-group {
+  background: rgb(var(--bg-panel) / 0.94) !important;
+  border: 1px solid rgb(var(--border-hairline)) !important;
+  box-shadow: var(--shadow-panel) !important;
+}
+html.dark .maplibregl-ctrl-group button {
+  filter: invert(0.9) sepia(0.08);
+}
+.maplibregl-ctrl-attrib {
+  background: rgb(var(--bg-panel) / 0.85) !important;
+  color: rgb(var(--text-muted)) !important;
+  font-size: 10px !important;
+  border: 1px solid rgb(var(--border-hairline));
+}
+.maplibregl-ctrl-attrib a {
+  color: rgb(var(--accent-champagne)) !important;
+}
+
+/* Range slider adaptive */
+input[type='range'].atlas-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(var(--border-hairline));
+  outline: none;
+}
+input[type='range'].atlas-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgb(var(--accent-champagne));
+  border: 2px solid rgb(var(--bg-panel));
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+input[type='range'].atlas-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgb(var(--accent-champagne));
+  border: 2px solid rgb(var(--bg-panel));
+  cursor: pointer;
+}

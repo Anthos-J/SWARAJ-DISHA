@@ -1,0 +1,6 @@
+source_name,license,updated,url,citation,files_used
+Epoch AI — AI Data Centers,CC BY 4.0,2026-12-14,https://epoch.ai/data/ai-data-centers,"Epoch AI, 'AI data centers' (2026). CC BY 4.0.",data_centers.csv;data_center_timelines.csv;data_center_chip_quantities.csv;chip_types.csv
+American Compute — GPU Cloud Prices,Free with attribution,2026-12-01,https://amcompute.com/gpu-cloud-prices,"American Compute (amcompute.com/gpu-cloud-prices), updated 2026-12-01.",amcompute-gpu-cloud-prices.csv
+EuroHPC JU / European Commission AI Factories,Public EU Institutional Registry,2026-12-21,https://www.eurohpc-ju.europa.eu/ai-factories_en,EuroHPC JU & European Commission AI Factories + Antennas Registry.,eurohpc_ai_factories.csv
+Curated Turnkey AI Factory OEMs & NCPs,Compiled from public vendor disclosures,2026-12-21,https://docs.nvidia.com/ai-enterprise/ai-factory/ecosystem-integrations/oem-ai-factory-offerings,"Public vendor/OEM documentation & disclosures (NVIDIA, Dell, HPE, Supermicro, Schneider, Vertiv, etc.).",turnkey_oems_and_ncps.csv
+"ESDS, India, APAC & GCC Sovereign AI Curated List",Compiled from public disclosures & filings,2026-12-21,https://www.esds.co.in/ai-infrastructure,"Public filings and official provider websites across India, APAC, and GCC.",india_apac_esds_native.csv

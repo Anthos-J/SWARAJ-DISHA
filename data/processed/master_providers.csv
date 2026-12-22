@@ -1,0 +1,202 @@
+provider_id,provider_name,supply_bucket,is_matchable,priority_tier,has_map_pin,hq_country,hq_city,primary_url,data_sources,clean_offering_count,priced_gpus,min_clean_usd_hr,min_h100_usd_hr,min_blackwell_usd_hr,has_blackwell,has_infiniband_listed
+PRV_LIUM,Lium,depin_marketplace,0,3,0,,,https://lium.io/gpu/b300-sxm6-ac,American Compute (Dec 2026),9.0,B200;B300;H200;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000,0.34,,4.35,1.0,0.0
+PRV_SEEWEB,Seeweb,neocloud,1,2,0,,,https://www.seeweb.it/prodotti/cloud-server-gpu,American Compute (Dec 2026),36.0,A100 80GB;B300;H100 SXM;H200;L4;L40S;MI300X;RTX A6000;RTX PRO 6000,0.3601,1.8117,4.7713,1.0,0.0
+PRV_DEEPINFRA,DeepInfra,neocloud,1,2,0,,,https://deepinfra.com/pricing,American Compute (Dec 2026),5.0,A100 80GB;B200;B300;H100 SXM;H200,1.49,2.9,4.89,1.0,0.0
+PRV_LIMESTONE_NETWORKS,Limestone Networks,neocloud,1,2,0,,,https://limestonenetworks.com/gpu,American Compute (Dec 2026),5.0,A100 80GB;B300;H100 SXM;RTX 5090;RTX PRO 6000,1.25,2.95,6.25,1.0,1.0
+PRV_PRIMEINT,Prime Intellect,depin_marketplace,0,3,0,,,https://www.primeintellect.ai,American Compute (Dec 2026),3.0,B300;H100 SXM;H200,3.5,3.5,6.64,1.0,0.0
+PRV_GCORE,Gcore,neocloud,1,2,0,,,https://gcore.com/pricing/ai,American Compute (Dec 2026),6.0,A100 80GB;B300;H100 SXM;H200;L40S,1.4291,3.0721,6.7518,1.0,1.0
+PRV_FPT,FPT Smart Cloud,sovereign_ai_factory,1,2,1,Vietnam,Hanoi,https://factory.fpt.ai/pricing,American Compute (Dec 2026); Pamir Insights (2025),4.0,B300;H100 SXM;H200;RTX PRO 6000,2.45,3.49,6.99,1.0,0.0
+PRV_MODAL,Modal,neocloud,1,2,0,,,https://modal.com/pricing,American Compute (Dec 2026),10.0,A10 / A10G;A100 40GB;A100 80GB;B200;B300;H100 SXM;H200;L4;L40S;RTX PRO 6000,0.799,3.949,6.25,1.0,0.0
+PRV_CIVOCLOUD,CivoCloud,neocloud,1,2,0,,,https://www.civo.com/pricing,American Compute (Dec 2026),32.0,A100 40GB;A100 80GB;B200;B300;H100 SXM;H200;L40S,0.69,2.49,3.79,1.0,0.0
+PRV_ELICE,Elice,neocloud,1,2,1,,,https://elice.io/en/cloud/pricing/eci,American Compute (Dec 2026),8.0,A100 80GB;B200;B300;H100 SXM,1.46,3.21,6.14,1.0,0.0
+PRV_FARMGPU,FarmGPU,neocloud,1,2,0,,,https://farmgpu.com/pricing,American Compute (Dec 2026),4.0,B200;B300;H100 SXM;H200,3.29,3.29,6.79,1.0,0.0
+PRV_AIRON_AI,Airon AI,neocloud,1,2,0,,,https://airon.ai/pricing,American Compute (Dec 2026),6.0,B300;H100 PCIe / NVL;H200;L40S;RTX PRO 6000,1.52,2.25,8.25,1.0,0.0
+PRV_SCALEWAY,Scaleway,neocloud,1,2,1,,,https://www.scaleway.com/en/pricing/gpu/,American Compute (Dec 2026),6.0,B300;H100 PCIe / NVL;H100 SXM;L4;L40S;RTX PRO 6000,0.8862,3.2257,8.4398,1.0,0.0
+PRV_MANIFOLD_LABS,Manifold Labs,neocloud,1,2,0,,,https://manifold.inc,American Compute (Dec 2026),3.0,B200;B300;H200,4.0,,6.5,1.0,0.0
+PRV_ARKANE,Arkane,neocloud,1,2,0,,,https://arkanecloud.com/pricing/,American Compute (Dec 2026),14.0,A100 80GB;B200;B300;H100 SXM;H200;L40S;RTX 6000 Ada;RTX A6000;RTX PRO 6000,0.99,3.99,7.99,1.0,0.0
+PRV_BITDEER,Bitdeer,neocloud,1,2,0,,,https://www.bitdeer.ai/en/pricing/gpu-compute,American Compute (Dec 2026),27.0,B200;B300;GB200;GB300;H100 SXM;H200,2.465,2.465,4.675,1.0,0.0
+PRV_ONEINFER,Oneinfer,neocloud,1,2,0,,,https://oneinfer.ai/pricing,American Compute (Dec 2026),10.0,B200;B300;H100 PCIe / NVL;H200;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000,0.33,3.38,5.13,1.0,0.0
+PRV_NEBIUS,Nebius,neocloud,1,2,1,Netherlands,Amsterdam,https://nebius.com/prices,American Compute (Dec 2026); Epoch AI AI Data Centers (CC BY 4.0); Open The Magazine / AmCompute,10.0,B200;B300;H100 SXM;H200;L40S;RTX PRO 6000,0.74,4.5,8.5,1.0,0.0
+PRV_CRUSOE,Crusoe,neocloud,1,2,0,,,https://www.crusoe.ai/cloud/pricing,American Compute (Dec 2026),8.0,A100 80GB;B200;B300;H100 SXM;H200;L40S;MI300X,1.5,4.5,8.5,1.0,0.0
+PRV_NEXGEN,NexGen Cloud (Hyperstack),neocloud,1,2,0,,,https://www.hyperstack.cloud/gpu-pricing,American Compute (Dec 2026),28.0,A100 80GB;B200;B300;H100 PCIe / NVL;H100 SXM;H200;L40;RTX A6000;RTX PRO 6000,0.35,1.75,5.1,1.0,0.0
+PRV_RUNPOD,Runpod,depin_marketplace,0,3,0,,,https://www.runpod.io/pricing,American Compute (Dec 2026),21.0,A100 80GB;B200;B300;H100 PCIe / NVL;H100 SXM;H200;L4;L40;L40S;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000,0.69,2.89,8.99,1.0,0.0
+PRV_NEBULA,Nebula,neocloud,1,2,0,,,https://www.nebulablock.com/pricing/gpu-instances,American Compute (Dec 2026),15.0,A100 80GB;B200;B300;H100 PCIe / NVL;H100 SXM;H200;L40S;RTX 4090;RTX 5090;RTX PRO 6000,0.26,1.18,3.1475,1.0,0.0
+PRV_TOGETHER_AI,together.ai,neocloud,1,2,0,,,https://www.together.ai/pricing,American Compute (Dec 2026),18.0,B200;B300;GB300;H100 SXM;H200,2.0,2.0,4.65,1.0,0.0
+PRV_QUBRID,Qubrid,neocloud,1,2,0,,,https://www.qubrid.com/pricing,American Compute (Dec 2026),14.0,A10 / A10G;A100 40GB;A100 80GB;B200;B300;H100 SXM;H200;L4;L40S;RTX PRO 6000,0.99,1.904,4.25,1.0,0.0
+PRV_RUNCRATE,Runcrate,neocloud,1,2,0,,,https://www.runcrate.ai/pricing,American Compute (Dec 2026),53.0,A10 / A10G;A100 40GB;A100 80GB;A40;B200;B300;GH200;H100 SXM;H200;L4;L40;MI300X;MI350X;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000;V100,0.48,2.4225,8.58,1.0,0.0
+PRV_FAL_AI,Fal.ai,neocloud,1,2,0,,,https://fal.ai/pricing,American Compute (Dec 2026),6.0,B200;B300;GB200;H100 SXM;H200;RTX PRO 6000,4.0,4.5,7.99,1.0,0.0
+PRV_VERDA,Verda (formerly DataCrunch),neocloud,1,2,0,,,https://verda.com/pricing,American Compute (Dec 2026),45.0,A100 40GB;A100 80GB;B200;B300;GB300;H100 SXM;H200;L40S;RTX 6000 Ada;RTX A6000;RTX PRO 6000;V100,0.134,2.754,4.997,1.0,1.0
+PRV_SPHERON,Spheron,depin_marketplace,0,3,0,,,https://www.spheron.ai/pricing,American Compute (Dec 2026),19.0,A100 80GB;B200;B300;GH200;H100 SXM;H200;L40S;MI300X;RTX 4090;RTX 5090;RTX 6000 Ada;RTX PRO 6000,0.59,2.39,5.22,1.0,0.0
+PRV_LYCEUM_TECHNOLOGY,Lyceum Technology,neocloud,1,2,0,,,https://lyceum.technology/,American Compute (Dec 2026),8.0,B200;B300;H100 SXM;H200,3.19,3.19,5.49,1.0,0.0
+PRV_FIREWORKS_AI,Fireworks AI,neocloud,1,2,0,,,https://fireworks.ai/pricing,American Compute (Dec 2026),5.0,B200;B300;GB300;H100 SXM;H200,8.0,8.0,13.0,1.0,0.0
+PRV_LATITUDE_SH,Latitude.sh,neocloud,1,2,0,,,https://www.latitude.sh/pricing,American Compute (Dec 2026),9.0,B300;H100 PCIe / NVL;RTX PRO 6000,1.1795,1.1795,5.6,1.0,0.0
+PRV_AWS,Amazon / AWS,hyperscaler,1,2,1,United States,,https://aws.amazon.com/ec2/pricing/on-demand/,American Compute (Dec 2026); Epoch AI AI Data Centers (CC BY 4.0),6.0,A100 40GB;A100 80GB;B200;B300;H100 SXM;H200,2.745,6.88,14.242,1.0,0.0
+PRV_COREWEAVE,CoreWeave,neocloud,1,2,1,United States,"Livingston, NJ",https://www.coreweave.com/pricing,American Compute (Dec 2026); Epoch AI AI Data Centers (CC BY 4.0); Open The Magazine / AmCompute,20.0,A100 80GB;B200;B300;GB200;GH200;H100 SXM;H200;L40;L40S;RTX PRO 6000,0.94,2.78,5.01,1.0,0.0
+PRV_CONTABO_GPU_CLOUD,Contabo GPU Cloud,neocloud,1,2,0,,,https://contabo.com/en/gpu-cloud/,American Compute (Dec 2026),5.0,B300;H200;L40S;RTX PRO 6000,1.0636,,5.588,1.0,1.0
+PRV_CRUNCHBITS_SYNTEQ,Crunchbits/Synteq,neocloud,1,2,1,,,https://synteq.com/gpu/cloud,American Compute (Dec 2026),2.0,B300;RTX PRO 6000,1.212,,6.2397,1.0,0.0
+PRV_DATAPACKET,DataPacket,neocloud,1,2,0,,,https://www.datapacket.com/dedicated-gpu-servers,American Compute (Dec 2026),6.0,B300;H200;L4;RTX PRO 6000,0.4932,,6.984,1.0,0.0
+PRV_NTT,NTT Global / Communications,neocloud,1,2,1,India,Mumbai,https://www.ntt.com/business/services/gpuaas.html,American Compute (Dec 2026); Cyfuture AI (Nov 2026),1.0,B300,12.5699,,12.5699,1.0,0.0
+PRV_CIRRASCALE,Cirrascale,neocloud,1,2,0,,,https://www.cirrascale.com/pricing,American Compute (Dec 2026),5.0,B200;B300;GB300;MI350X;MI355X,3.89,,4.79,1.0,0.0
+PRV_HELIOS,Helios,neocloud,1,2,0,,,https://helios.co/pricing,American Compute (Dec 2026),9.0,B300;GB300;RTX PRO 6000,1.3,,4.37,1.0,0.0
+PRV_DIGITALOCEAN,DigitalOcean,neocloud,1,2,0,,,https://www.digitalocean.com/pricing/gpu-droplets,American Compute (Dec 2026),15.0,B300;H100 SXM;H200;L40S;MI300X;MI325X;MI350X;MI355X;RTX 6000 Ada,1.57,3.26,6.17,1.0,0.0
+PRV_YOTTA,Yotta Data Services,sovereign_ai_factory,1,2,1,India,Navi Mumbai (Panvel),https://shakticloud.ai/pricing,American Compute (Dec 2026); Cyfuture AI / Packet.ai / CloudPe (2026); FlexiCloud India DC Tracker (Nov 2026),22.0,B200;B300;H100 SXM;L40S,1.7059,3.3065,2.9379,1.0,1.0
+PRV_RUNWARE,Runware,neocloud,1,2,0,,,https://runware.ai/compute,American Compute (Dec 2026),10.0,B300;GB300;RTX PRO 6000,0.63,,3.43,1.0,0.0
+PRV_SILICON_NET,Silicon Net,neocloud,1,2,1,,,https://silicon.net/,American Compute (Dec 2026),3.0,B200;B300,3.7,,3.7,1.0,0.0
+PRV_AX3_AI,ax3 AI,neocloud,1,2,1,,,https://ax3.ai/,American Compute (Dec 2026),7.0,B300;GB200;GB300,4.09,,4.09,1.0,0.0
+PRV_STN,STN,neocloud,1,2,0,,,https://www.stninc.com/pricing,American Compute (Dec 2026),3.0,B200;B300;GB300,4.95,,4.95,1.0,0.0
+PRV_OVHCLOUD,OVHcloud,neocloud,1,2,0,,,https://www.ovhcloud.com/en/public-cloud/gpu/,American Compute (Dec 2026),5.0,B300;H100 PCIe / NVL;H200;L4;L40S,1.0,2.99,6.2125,1.0,0.0
+PRV_HUDDLE,Huddle,neocloud,1,2,0,,,https://huddle01.com/pricing,American Compute (Dec 2026),14.0,A100 40GB;A100 80GB;B200;B300;GB300;H100 SXM;H200;L4;L40S;RTX 5090;RTX PRO 6000,0.2175,1.6744,1.614,1.0,0.0
+PRV_BEAM,Beam,neocloud,1,2,0,,,https://www.beam.cloud/pricing,American Compute (Dec 2026),17.0,A10 / A10G;A100 40GB;A100 80GB;A40;B200;GH200;H100 PCIe / NVL;H200;L4;L40;L40S;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000;V100,0.66,3.44,11.05,1.0,0.0
+PRV_IONSTREAM_AI,ionstream.ai,neocloud,1,2,0,,,https://ionstream.ai/,American Compute (Dec 2026),2.0,B200;B300,2.69,,2.69,1.0,0.0
+PRV_GLOBAL_SCALE,Global Scale,neocloud,1,2,0,,,https://global-scale.io/gpu-infrastructure,American Compute (Dec 2026),7.0,A100 80GB;B200;B300;GB300;H100 SXM;H200;RTX A6000,0.55,1.4,2.25,1.0,1.0
+PRV_NOVITA,Novita,neocloud,1,2,0,,,https://novita.ai/gpu-baremetal,American Compute (Dec 2026),1.0,B200,4.77,,4.77,1.0,0.0
+PRV_G42,G42 / Core42,sovereign_ai_factory,1,2,1,United Arab Emirates,Abu Dhabi,https://www.core42.ai/products/ai-cloud,American Compute (Dec 2026); Epoch AI AI Data Centers (CC BY 4.0); UAE AI Center (Jun 2026) / Nubenetes (Nov 2026),4.0,B200;H100 SXM;H200;MI300X,2.5,2.5,5.0,1.0,0.0
+PRV_GMI_CLOUD,GMI Cloud,neocloud,1,2,0,,,https://www.gmicloud.ai/en/pricing,American Compute (Dec 2026),4.0,B200;GB200;H100 SXM;H200,2.6,2.6,5.0,1.0,0.0
+PRV_KOYEB,Koyeb,neocloud,1,2,0,,,https://www.koyeb.com/pricing,American Compute (Dec 2026),21.0,A100 80GB;B200;H100 SXM;H200;L4;L40S;RTX A6000;RTX PRO 6000,0.7,2.5,5.5,1.0,0.0
+PRV_NORTHFLANK,NorthFlank,neocloud,1,2,0,,,https://northflank.com/pricing,American Compute (Dec 2026),7.0,A100 40GB;A100 80GB;B200;H100 SXM;H200;L4;RTX PRO 6000,0.8,2.74,5.87,1.0,0.0
+PRV_HYPERBOLIC_AI,hyperbolic.ai,neocloud,1,2,0,,,https://www.hyperbolic.ai/marketplace,American Compute (Dec 2026),3.0,B200;H100 SXM;H200,3.19,3.19,5.99,1.0,0.0
+PRV_SESTERCE,Sesterce,neocloud,1,2,0,,,https://docs.sesterce.com/,American Compute (Dec 2026),15.0,A10 / A10G;A100 40GB;A100 80GB;A40;GH200;H100 SXM;H200;L40;L40S;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000;V100,0.54,4.72,,0.0,0.0
+PRV_FLEXAI,FlexAI,neocloud,1,2,0,,,https://flex.ai/pricing,American Compute (Dec 2026),16.0,A100 80GB;B200;H100 SXM;H200,1.8,3.5,6.25,1.0,0.0
+PRV_HPC_AI,HPC AI,neocloud,1,2,0,,,https://hpc-ai.com/pricing,American Compute (Dec 2026),6.0,B200;H100 SXM;H200;RTX 4090;RTX 5090,0.48,2.42,3.5,1.0,0.0
+PRV_LAMBDA,Lambda,neocloud,1,2,1,,,https://lambda.ai/pricing,American Compute (Dec 2026),25.0,A10 / A10G;A100 40GB;A100 80GB;B200;GH200;H100 PCIe / NVL;H100 SXM;RTX A6000,1.09,3.79,7.69,1.0,1.0
+PRV_E2E,E2E Networks,neocloud,1,2,1,India,Delhi NCR (Noida),https://www.e2enetworks.com/pricing,American Compute (Dec 2026); Cyfuture AI (Nov 2026); Packet.ai / Cyfuture AI (Aug-Nov 2026),10.0,A100 40GB;A100 80GB;A40;B200;H100 SXM;H200;L4;L40S;RTX PRO 6000;V100,0.57,3.99,7.99,1.0,0.0
+PRV_VULTR,VULTR,neocloud,1,2,1,,,https://api.vultr.com/v2/plans-metal,American Compute (Dec 2026),22.0,A100 80GB;A40;B200;GH200;H100 SXM;L40S;MI300X;MI325X;MI355X,1.49,2.3,3.2,1.0,0.0
+PRV_EVROC,Evroc,neocloud,1,2,1,,,https://evroc.com/ai-services/vms-with-gpus/,American Compute (Dec 2026),4.0,B200;L40S,1.688,,4.5012,1.0,0.0
+PRV_LIGHTNING_AI,Lightning.ai,neocloud,1,2,0,,,https://lightning.ai/pricing,American Compute (Dec 2026),24.0,A100 40GB;B200;H100 SXM;H200;L4;L40S;RTX PRO 6000,0.79,5.45,9.86,1.0,0.0
+PRV_IONET,IO.net,depin_marketplace,0,3,1,,,https://io.net/cloud,American Compute (Dec 2026),8.0,A100 80GB;B200;H100 PCIe / NVL;H100 SXM;H200;L40S;RTX PRO 6000,0.968,3.102,11.2118,1.0,0.0
+PRV_BLUESKY_COMPUTE,BlueSky Compute,neocloud,1,2,0,,,https://www.blueskycompute.com/pricing,American Compute (Dec 2026),18.0,B200;H100 SXM;H200,1.5,1.5,3.5,1.0,0.0
+PRV_BEYOND_PL,Beyond.pl,neocloud,1,2,1,,,https://www.beyond.pl/en/services/gpu-as-a-service-gpuaas/,American Compute (Dec 2026),1.0,B200,5.1,,5.1,1.0,0.0
+PRV_HYDRAHOST,Hydrahost,neocloud,1,2,0,,,https://hydrahost.com,American Compute (Dec 2026),8.0,B200;GH200;H200;L40;L40S;RTX 4090;RTX 5090;RTX A6000,0.4,,3.5,1.0,0.0
+PRV_GREENAI_CLOUD,greenai.cloud,neocloud,1,2,0,,,https://greenai.cloud/,American Compute (Dec 2026),1.0,B200,3.75,,3.75,1.0,0.0
+PRV_RUNSUN_GPU_RUNSUN_CLOUD,RunSun GPU (Runsun Cloud),neocloud,1,2,0,,,https://runsuncloud.com,American Compute (Dec 2026),1.0,GB200,6.5,,6.5,1.0,0.0
+PRV_SOFTBANK,SoftBank Corp.,sovereign_ai_factory,1,2,1,Japan,Sakai (Osaka),https://www.softbank.jp/biz/services/ai/ai-data-center/,American Compute (Dec 2026); Epoch AI AI Data Centers (CC BY 4.0); SoftBank Official / Datacenters.com (2026),4.0,A100 80GB;GB200;H100 SXM,1.6254,2.709,9.9021,1.0,0.0
+PRV_FLUENCE,Fluence Cloud,depin_marketplace,0,3,0,,,https://fluence.ai/gpu-cloud,American Compute (Dec 2026),1.0,H200,2.8,,,0.0,0.0
+PRV_NEEV,NeevCloud (RackBank Group),neocloud,1,2,1,India,Indore,https://www.neevcloud.com/nvidia-h200.php,American Compute (Dec 2026); Packet.ai / CloudPe (2026),1.0,H200,2.8894,,,0.0,0.0
+PRV_ACECLOUD_AI,ACECloud.ai,neocloud,1,2,1,,,https://acecloud.ai/cloud/gpu/nvidia-h200/,American Compute (Dec 2026),3.0,A100 80GB;H200;L40S,1.3163,,,0.0,0.0
+PRV_SIAM_AI,Siam.AI,neocloud,1,2,0,,,https://siam.ai/nvidia-hseries/,American Compute (Dec 2026),2.0,H100 SXM;H200,2.69,2.69,,0.0,0.0
+PRV_NORTHERN,Northern Data (Taiga Cloud),neocloud,1,2,0,,,https://northerndata.de/taiga-cloud-ai-pricing,American Compute (Dec 2026),4.0,H100 SXM;H200,2.7,2.7,,0.0,0.0
+PRV_IONOS_SE,IONOS SE,neocloud,1,2,1,,,https://cloud.ionos.com/cloud-gpu-vm,American Compute (Dec 2026),4.0,A10 / A10G;H200;RTX PRO 6000,1.3356,,,0.0,0.0
+PRV_ATLAS_CLOUD,Atlas Cloud,neocloud,1,2,0,,,https://www.atlascloud.ai/pricing/gpu,American Compute (Dec 2026),2.0,H100 SXM;H200,2.95,2.95,,0.0,0.0
+PRV_LIQUIDWEB,LiquidWeb,neocloud,1,2,0,,,https://www.liquidweb.com/gpu-hosting/,American Compute (Dec 2026),6.0,H100 PCIe / NVL;H200;L4;L40S,1.07,3.425,,0.0,0.0
+PRV_MASSED_COMPUTE,Massed Compute,neocloud,1,2,0,,,https://vm.massedcompute.com/pricing,American Compute (Dec 2026),11.0,A100 80GB;H100 PCIe / NVL;H100 SXM;H200;L40;L40S;RTX 6000 Ada;RTX A6000;RTX PRO 6000,0.57,3.1,,0.0,0.0
+PRV_OBLIVUS_CLOUD,Oblivus Cloud,neocloud,1,2,0,,,https://oblivus.com/pricing/,American Compute (Dec 2026),17.0,A100 80GB;H100 PCIe / NVL;H100 SXM;H200;L40;RTX 4090;RTX A6000,0.38,2.56,,0.0,0.0
+PRV_TATA,Tata Communications,sovereign_ai_factory,1,2,1,India,Mumbai,https://www.tatacommunications.com/solutions/cloud/ai-cloud/,American Compute (Dec 2026); Cyfuture AI / CloudPe (2026),6.0,H100 SXM;H200;L4;L40S,0.9477,5.1401,,0.0,0.0
+PRV_JARVIS_LABS_AI,Jarvis Labs AI,neocloud,1,2,0,,,https://jarvislabs.ai/pricing,American Compute (Dec 2026),11.0,A100 40GB;A100 80GB;H100 SXM;H200;L4;RTX PRO 6000,0.29,1.54,,0.0,0.0
+PRV_NEYSA,Neysa Networks,neocloud,1,2,1,India,Mumbai,https://neysa.ai/pricing,American Compute (Dec 2026); Neysa Press Release / ETDatacenters (Nov 2026),12.0,H100 SXM;H200;L4;L40S;MI300X,0.587,2.127,,0.0,0.0
+PRV_OUTSCALE,Outscale,neocloud,1,2,1,,,https://en.outscale.com/pricing/,American Compute (Dec 2026),5.0,A100 80GB;H100 SXM;H200;L40;V100,2.0255,4.5012,,0.0,0.0
+PRV_MSFT,Microsoft Azure,hyperscaler,1,2,1,United States,,https://prices.azure.com/api/retail/prices,American Compute (Dec 2026); Epoch AI AI Data Centers (CC BY 4.0),4.0,A100 40GB;A100 80GB;H100 SXM;H200,3.4,12.29,,0.0,0.0
+PRV_GOOGLE,Google Cloud,hyperscaler,1,2,1,United States,,https://cloud.google.com/products/compute/pricing/accelerator-optimized,American Compute (Dec 2026); Epoch AI AI Data Centers (CC BY 4.0),5.0,A100 40GB;A100 80GB;H100 SXM;H200,3.673,11.061,,0.0,0.0
+PRV_HORIZONIQ,HorizonIQ,neocloud,1,2,0,,,https://www.horizoniq.com/services/compute/gpu-dedicated-server/,American Compute (Dec 2026),3.0,H100 SXM;H200;L40S,0.6849,2.0548,,0.0,0.0
+PRV_ZONER_CLOUD,Zoner Cloud,neocloud,1,2,0,,,https://zonercloud.com/ai-gpu/ai-gpu-server,American Compute (Dec 2026),3.0,H200;RTX 5090;RTX PRO 6000,0.7677,,,0.0,0.0
+PRV_GREENNODE,GreenNode,neocloud,1,2,0,,,https://greennode.ai/product/gpu-instances,American Compute (Dec 2026),,,,,,,
+PRV_LEADERGPU,LeaderGPU,neocloud,1,2,0,,,https://www.leadergpu.com/,American Compute (Dec 2026),12.0,A10 / A10G;A100 40GB;A100 80GB;A40;H100 SXM;H200;L40S;RTX 4090;RTX 5090;RTX 6000 Ada;RTX A6000;RTX PRO 6000,0.2297,2.2938,,0.0,0.0
+PRV_MITHRIL,Mithril,neocloud,1,2,0,,,https://mithril.ai/pricing,American Compute (Dec 2026),6.0,H100 SXM;H200,1.51,1.51,,0.0,0.0
+PRV_VASTAI,Vast AI,depin_marketplace,0,3,0,,,https://vast.ai/products/gpu-cloud,American Compute (Dec 2026),,,,,,,
+PRV_AETHIR,Aethir,depin_marketplace,0,3,0,,,https://enterprise.aethir.com/,American Compute (Dec 2026),,,,,,,
+PRV_VOLTAGE,Voltage Park,neocloud,1,2,0,,,https://voltagepark.com/pricing,American Compute (Dec 2026),1.0,H100 SXM,1.99,1.99,,0.0,0.0
+PRV_TENSORDOCK,TensorDock,depin_marketplace,0,3,0,,,https://tensordock.com,American Compute (Dec 2026),3.0,A100 80GB;H100 SXM;RTX 4090,0.35,2.25,,0.0,0.0
+PRV_CLOMD,Clomd,neocloud,1,2,0,,,https://clomd.com/pricing,American Compute (Dec 2026),1.0,H100 SXM,2.39,2.39,,0.0,0.0
+PRV_POLARIS_CLOUD,Polaris Cloud,neocloud,1,2,0,,,https://polaris.computer/pricing,American Compute (Dec 2026),1.0,H100 SXM,2.4,2.4,,0.0,0.0
+PRV_AKASH,Akash Network,depin_marketplace,0,3,0,,,https://akash.network/pricing/gpus/,American Compute (Dec 2026),6.0,A100 80GB;H100 SXM;RTX 4090;RTX 5090;RTX PRO 6000,0.34,2.55,,0.0,0.0
+PRV_THUNDER_COMPUTE,Thunder Compute,neocloud,1,2,0,,,https://www.thundercompute.com/pricing,American Compute (Dec 2026),5.0,A100 80GB;H100 SXM;L40,0.79,2.95,,0.0,0.0
+PRV_DENVR_DATAWORKS,Denvr Dataworks,neocloud,1,2,0,,,https://www.denvr.com/pricing,American Compute (Dec 2026),6.0,A100 40GB;A100 80GB;A40;GH200;H100 SXM,0.65,3.0,,0.0,1.0
+PRV_TURBOSCALE,Turboscale,neocloud,1,2,0,,,https://turboscale.com/pricing,American Compute (Dec 2026),,,,,,,
+PRV_LEAFCLOUD,Leafcloud,neocloud,1,2,1,,,https://leaf.cloud/pricing/,American Compute (Dec 2026),3.0,A100 80GB;H100 SXM;RTX PRO 6000,1.8117,3.5447,,0.0,0.0
+PRV_VESSEL_AI,VESSEL AI,neocloud,1,2,0,,,https://vessl.ai/en/pricing,American Compute (Dec 2026),3.0,A100 80GB;H100 SXM;L40S,1.77,3.57,,0.0,0.0
+PRV_INDOSAT,Indosat / Lintasarta GPU Merdeka,sovereign_ai_factory,1,2,0,,,https://www.lintasarta.net/deka-gpu/,American Compute (Dec 2026),4.0,H100 SXM;L40S,1.9134,4.3813,,0.0,0.0
+PRV_FLUIDCORE,FluidCore,neocloud,1,2,1,,,https://fluidcore.ai/pricing/gpuspricing,American Compute (Dec 2026),9.0,A100 80GB;H100 SXM,1.7046,3.8699,,0.0,0.0
+PRV_PAPERSPACE,Paperspace,neocloud,1,2,0,,,https://www.paperspace.com/pricing,American Compute (Dec 2026),5.0,A100 80GB;H100 SXM;RTX A6000;V100,1.15,2.24,,0.0,0.0
+PRV_HOSTKEY,Hostkey,neocloud,1,2,0,,,https://hostkey.com/gpu-dedicated-servers/tesla-a100-h100/,American Compute (Dec 2026),2.0,H100 PCIe / NVL,2.3294,2.3294,,0.0,0.0
+PRV_ATLANTIC_NET,Atlantic.Net,neocloud,1,2,0,,,https://www.atlantic.net/gpu-server-hosting/,American Compute (Dec 2026),6.0,H100 PCIe / NVL;L40S,1.5755,3.583,,0.0,0.0
+PRV_FDC_SERVERS,FDC Servers,neocloud,1,2,0,,,https://www.fdcservers.net/product/gpu-servers,American Compute (Dec 2026),1.0,GH200,7.71,,,0.0,0.0
+PRV_CATO,Cato,consumer_only_cloud,0,3,0,,,https://cato.digital/product/gpu/,American Compute (Dec 2026),8.0,A100 80GB;V100,0.4972,,,0.0,0.0
+PRV_CHERRY_SERVERS,Cherry Servers,consumer_only_cloud,0,3,0,,,https://www.cherryservers.com/dedicated-gpu-servers,American Compute (Dec 2026),2.0,A100 80GB;A40,0.801,,,0.0,0.0
+PRV_DIGITAL_FRONTIER,Digital Frontier,consumer_only_cloud,0,3,0,,,https://digitalfrontier.cloud/pricing,American Compute (Dec 2026),1.0,A100 40GB,4.05,,,0.0,0.0
+PRV_PUZL_CLOUD,puzl.cloud,consumer_only_cloud,0,3,1,,,https://puzl.cloud/gpu-cloud/,American Compute (Dec 2026),4.0,A100 40GB,0.82,,,0.0,0.0
+PRV_HETZNER,HETZNER,consumer_only_cloud,0,3,0,,,https://www.hetzner.com/dedicated-rootserver/matrix-gpu/,American Compute (Dec 2026),6.0,RTX PRO 6000,1.3869,,,0.0,0.0
+PRV_CANGO,Cango,consumer_only_cloud,0,3,0,,,https://www.ecohash.com/gpu/rtx-pro-6000,American Compute (Dec 2026),1.0,RTX PRO 6000,1.89,,,0.0,0.0
+PRV_EXOSCALE,Exoscale,consumer_only_cloud,0,3,1,,,https://www.exoscale.com/pricing/,American Compute (Dec 2026),2.0,RTX PRO 6000,2.0,,,0.0,0.0
+PRV_AKAMAI_LINODE,Akamai/Linode,consumer_only_cloud,0,3,0,,,https://www.akamai.com/cloud/pricing/gpu,American Compute (Dec 2026),1.0,RTX PRO 6000,3.0,,,0.0,0.0
+PRV_INFOMANIAK,Infomaniak,consumer_only_cloud,0,3,1,,,https://www.infomaniak.com/en/hosting/public-cloud/prices,American Compute (Dec 2026),,,,,,,
+PRV_ARUBA,Aruba,consumer_only_cloud,0,3,0,,,https://www.arubacloud.com/gpu-on-demand/,American Compute (Dec 2026),1.0,L40S,3.052,,,0.0,0.0
+PRV_HIVELOCITY,Hivelocity,consumer_only_cloud,0,3,1,,,https://www.hivelocity.net/pricing,American Compute (Dec 2026),2.0,L4,2.3274,,,0.0,0.0
+PRV_SALAD,SaladCloud,depin_marketplace,0,3,0,,,https://salad.com/pricing/,American Compute (Dec 2026),4.0,RTX 4090;RTX 5090,0.16,,,0.0,0.0
+PRV_PHYNTEC,Phyntec,consumer_only_cloud,0,3,0,,,https://phyntec.net/pricing,American Compute (Dec 2026),2.0,RTX 4090;RTX 5090,0.428,,,0.0,0.0
+PRV_HOSTINGSOURCE,HostingSource,consumer_only_cloud,0,3,0,,,https://hostingsource.com/gpu-servers,American Compute (Dec 2026),2.0,RTX 4090;RTX 5090,0.6836,,,0.0,0.0
+PRV_WEBNX,WebNX,consumer_only_cloud,0,3,1,,,https://webnx.com/gpu-servers,American Compute (Dec 2026),1.0,RTX 5090,0.8205,,,0.0,0.0
+PRV_INTERSERVER,InterServer,consumer_only_cloud,0,3,1,,,https://www.interserver.net/dedicated/gpu.html,American Compute (Dec 2026),1.0,RTX 4090,0.6849,,,0.0,0.0
+PRV_ESDS,ESDS Software Solution,esds_native,1,1,1,Australia,Sydney,https://www.esds.co.in/ai-infrastructure,ESDS Website; ESDS Website / BSE-NSE Filing via ETDatacenters (Nov 2026); ESDS Website / Data Center Map,,,,,,,
+PRV_CYFUTURE,Cyfuture AI,neocloud,1,2,1,India,Noida,https://cyfuture.ai,Cyfuture AI / Packet.ai (Aug-Nov 2026),,,,,,,
+PRV_LTVYOMA,L&T-Vyoma / LTN Compute,sovereign_ai_factory,1,2,1,India,Chennai (Kanchipuram),https://www.larsentoubro.com,FlexiCloud (Nov 2026) / Open The Magazine (Dec 2026); FlexiCloud India DC Tracker (Nov 2026),,,,,,,
+PRV_JIO,Reliance Industries / Jio Platforms,sovereign_ai_factory,1,2,1,India,"Jamnagar, Gujarat",https://www.jio.com,FlexiCloud (Nov 2026) / Cyfuture AI (Nov 2026),,,,,,,
+PRV_CTRLS,CtrlS Datacenters,colocation_shell,1,2,1,India,Navi Mumbai (Mahape),https://www.ctrls.in,FlexiCloud / Cyfuture AI (Nov 2026),,,,,,,
+PRV_SIFY,Sify Technologies,colocation_shell,1,2,1,India,Navi Mumbai (Rabale),https://www.sifytechnologies.com,FlexiCloud / Cyfuture AI (Nov 2026),,,,,,,
+PRV_ADANI,AdaniConneX,colocation_shell,1,2,1,India,Visakhapatnam,https://www.adaniconnex.com,Techno Digital / FlexiCloud (2026),,,,,,,
+PRV_SHARON,Sharon AI,neocloud,1,2,1,Australia,Sydney,https://sharonai.com,Spheron Australia Guide / ETDatacenters (Nov 2026),,,,,,,
+PRV_FIRMUS,Firmus Technologies,neocloud,1,2,1,Australia,Melbourne / Sydney,https://www.firmus.co,ETDatacenters (Sep 2026) / Spheron; Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_KDDI,KDDI,sovereign_ai_factory,1,2,1,Japan,Sakai (Osaka),https://www.kddi.com/english/,GPU Smith (Jul 2026),,,,,,,
+PRV_SINGTEL,Singtel / Nxera,sovereign_ai_factory,1,2,1,Singapore,Singapore,https://www.nxera.co,Pamir Insights (2025),,,,,,,
+PRV_YTL,YTL Power / YTL AI Labs,sovereign_ai_factory,1,2,1,Malaysia,"Kulai, Johor",https://www.ytlpowerinternational.com,Pamir Insights / ASEAN Exchanges (Nov 2026),,,,,,,
+PRV_HUMAIN,HUMAIN (PIF Saudi Arabia),sovereign_ai_factory,1,2,1,Saudi Arabia,Riyadh,https://www.humain.ai,Nubenetes MENA Pre-Sales Guide (Nov 2026),,,,,,,
+PRV_CENTER3,center3 (STC) & Aramco Digital,colocation_shell,1,2,1,Saudi Arabia,Riyadh,https://center3.com,Nubenetes MENA Pre-Sales Guide (Nov 2026),,,,,,,
+PRV_CSC_IT_CENTER_FOR_SCIENCE,CSC - IT Center for Science,sovereign_ai_factory,1,2,1,Finland,Kajaani,https://lumi-ai-factory.eu,EuroHPC JU / European Commission,,,,,,,
+PRV_HLRS_HIGH_PERFORMANCE_COMPUT,"HLRS (High-Performance Computing Center Stuttgart, University of Stuttgart)",sovereign_ai_factory,1,2,1,Germany,Stuttgart,https://hammerhai.eu,EuroHPC JU / European Commission,,,,,,,
+PRV_GRNET_NATIONAL_INFRASTRUCTUR,GRNET (National Infrastructures for Research and Technology),sovereign_ai_factory,1,2,1,Greece,Lavrion / Athens,https://pharos-aifactory.eu,EuroHPC JU / European Commission,,,,,,,
+PRV_CINECA_BOLOGNA_TECNOPOLO,CINECA (Bologna Tecnopolo),sovereign_ai_factory,1,2,1,Italy,Bologna,https://it4lia-aifactory.eu,EuroHPC JU / European Commission,,,,,,,
+PRV_LUXPROVIDE,LuxProvide,sovereign_ai_factory,1,2,1,Luxembourg,Bissen / Bettembourg,https://aifactory.lu,EuroHPC JU / European Commission,,,,,,,
+PRV_BARCELONA_SUPERCOMPUTING_CEN,Barcelona Supercomputing Center (BSC),sovereign_ai_factory,1,2,1,Spain,Barcelona,https://www.eurohpc-ju.europa.eu/ai-factories_en,EuroHPC JU / European Commission,,,,,,,
+PRV_NAISS_AT_LINKOPING_UNIVERSIT,NAISS at Linkoping University with RISE,sovereign_ai_factory,1,2,1,Sweden,Linkoping,https://www.eurohpc-ju.europa.eu/ai-factories_en,EuroHPC JU / European Commission,,,,,,,
+PRV_ADVANCED_COMPUTING_AUSTRIA_A,Advanced Computing Austria (ACA) & AIT Austrian Institute of Technology (system at TU Wien),sovereign_ai_factory,1,2,1,Austria,Vienna,https://ai-at.eu,EuroHPC JU / AI:AT,,,,,,,
+PRV_SOFIA_TECH_PARK_WITH_INSAIT,Sofia Tech Park with INSAIT,sovereign_ai_factory,1,2,1,Bulgaria,Sofia,https://brainplusplus.bg,EuroHPC JU / AI:AT,,,,,,,
+PRV_GENCI_WITH_INRIA_AND_PARTNER,GENCI with Inria and partners,sovereign_ai_factory,1,2,1,France,Paris / Saclay,https://aifactory-france.eu,EuroHPC JU / AI:AT,,,,,,,
+PRV_FORSCHUNGSZENTRUM_JULICH,Forschungszentrum Julich,sovereign_ai_factory,1,2,1,Germany,Julich,https://jaif.ai,EuroHPC JU / AI:AT,,,,,,,
+PRV_POZNAN_SUPERCOMPUTING_AND_NE,Poznan Supercomputing and Networking Center (PSNC),sovereign_ai_factory,1,2,1,Poland,Poznan,https://www.eurohpc-ju.europa.eu/ai-factories_en,EuroHPC JU / Continental Brief,,,,,,,
+PRV_IZUM_JOZEF_STEFAN_INSTITUTE_,"IZUM, Jozef Stefan Institute and ARNES",sovereign_ai_factory,1,2,1,Slovenia,Maribor / Ljubljana,https://www.eurohpc-ju.europa.eu/ai-factories_en,EuroHPC JU / Continental Brief,,,,,,,
+PRV_VSB_TECHNICAL_UNIVERSITY_OF_,VSB - Technical University of Ostrava (IT4Innovations),sovereign_ai_factory,1,2,1,Czechia,Ostrava,https://czai.ai,EuroHPC JU / AI:AT,,,,,,,
+PRV_VILNIUS_UNIVERSITY_WITH_PART,Vilnius University with partners,sovereign_ai_factory,1,2,1,Lithuania,Vilnius,https://www.eurohpc-ju.europa.eu/ai-factories_en,EuroHPC JU / AI:AT,,,,,,,
+PRV_AIFNL_WITH_SURF_TNO_AND_PART,"AIFNL with SURF, TNO and partners",sovereign_ai_factory,1,2,1,Netherlands,Groningen,https://nlaifabriek.nl,EuroHPC JU / AI:AT,,,,,,,
+PRV_ACK_CYFRONET_AGH,ACK Cyfronet AGH,sovereign_ai_factory,1,2,1,Poland,Krakow,https://gaia.plgrid.pl,EuroHPC JU / AI:AT,,,,,,,
+PRV_ICI_BUCHAREST_UNIVERSITY_POL,ICI Bucharest & University Politehnica of Bucharest,sovereign_ai_factory,1,2,1,Romania,Bucharest,https://www.eurohpc-ju.europa.eu/ai-factories_en,EuroHPC JU / AI:AT,,,,,,,
+PRV_GALICIA_SUPERCOMPUTING_CENTE,Galicia Supercomputing Center (CESGA),sovereign_ai_factory,1,2,1,Spain,Santiago de Compostela,https://www.eurohpc-ju.europa.eu/ai-factories_en,EuroHPC JU / HostImm,,,,,,,
+PRV_BELGIAN_NATIONAL_AI_FACTORY_,Belgian National AI Factory Antenna Consortium,sovereign_ai_factory,1,2,1,Belgium,Brussels,https://be-aifa.eu,EuroHPC JU,,,,,,,
+PRV_CYPRUS_NATIONAL_AI_FACTORY_A,Cyprus National AI Factory Antenna Consortium,sovereign_ai_factory,1,2,1,Cyprus,Nicosia,https://www.eurohpc-ju.europa.eu/ai-factory-antennas_en,EuroHPC JU,,,,,,,
+PRV_HUN_REN_CLOUD_HUNGARIAN_ANTE,HUN-REN Cloud / Hungarian Antenna Consortium,sovereign_ai_factory,1,2,1,Hungary,Budapest,https://www.eurohpc-ju.europa.eu/ai-factory-antennas_en,EuroHPC JU,,,,,,,
+PRV_ICELAND_NATIONAL_AI_FACTORY_,Iceland National AI Factory Antenna,sovereign_ai_factory,1,2,1,Iceland,Reykjavik,https://glod.ai,EuroHPC JU / AI:AT,,,,,,,
+PRV_IRELAND_NATIONAL_AI_FACTORY_,Ireland National AI Factory Antenna,sovereign_ai_factory,1,2,1,Ireland,Dublin,https://aifactory.ie,EuroHPC JU / AI:AT,,,,,,,
+PRV_LATVIA_NATIONAL_AI_FACTORY_A,Latvia National AI Factory Antenna Consortium,sovereign_ai_factory,1,2,1,Latvia,Riga,https://www.eurohpc-ju.europa.eu/ai-factory-antennas_en,EuroHPC JU,,,,,,,
+PRV_MALTA_DIGITAL_INNOVATION_AUT,Malta Digital Innovation Authority (MDIA),sovereign_ai_factory,1,2,1,Malta,Valletta,https://www.eurohpc-ju.europa.eu/ai-factory-antennas_en,EuroHPC JU,,,,,,,
+PRV_MOLDOVA_NATIONAL_AI_FACTORY_,Moldova National AI Factory Antenna,sovereign_ai_factory,1,2,1,Moldova,Chisinau,https://www.eurohpc-ju.europa.eu/ai-factory-antennas_en,EuroHPC JU,,,,,,,
+PRV_NORTH_MACEDONIA_NATIONAL_AI_,North Macedonia National AI Factory Antenna,sovereign_ai_factory,1,2,1,North Macedonia,Skopje,https://www.eurohpc-ju.europa.eu/ai-factory-antennas_en,EuroHPC JU,,,,,,,
+PRV_SERBIA_NATIONAL_AI_FACTORY_A,Serbia National AI Factory Antenna,sovereign_ai_factory,1,2,1,Serbia,Belgrade,https://www.eurohpc-ju.europa.eu/ai-factory-antennas_en,EuroHPC JU,,,,,,,
+PRV_SLOVAKIA_NATIONAL_AI_FACTORY,Slovakia National AI Factory Antenna,sovereign_ai_factory,1,2,1,Slovakia,Bratislava,https://www.eurohpc-ju.europa.eu/ai-factory-antennas_en,EuroHPC JU,,,,,,,
+PRV_SWISS_NATIONAL_SUPERCOMPUTIN,Swiss National Supercomputing Centre (CSCS) / HEARTS Consortium,sovereign_ai_factory,1,2,1,Switzerland,Lugano,https://www.eurohpc-ju.europa.eu/ai-factory-antennas_en,EuroHPC JU / Continental Brief,,,,,,,
+PRV_EPCC_UNIVERSITY_OF_EDINBURGH,EPCC (University of Edinburgh),sovereign_ai_factory,1,2,1,United Kingdom,Edinburgh,https://www.eurohpc-ju.europa.eu/ai-factory-antennas_en,EuroHPC JU / Continental Brief,,,,,,,
+PRV_NVIDIA,NVIDIA,turnkey_oem,1,2,1,United States,"Santa Clara, CA",https://docs.nvidia.com/ai-enterprise/ai-factory/ecosystem-integrations/oem-ai-factory-offerings,NVIDIA Documentation Hub,,,,,,,
+PRV_AMD,AMD,turnkey_oem,1,2,1,United States,"Santa Clara, CA",https://www.amd.com/en/solutions/ai.html,Neysa / ETDatacenters / EuroHPC,,,,,,,
+PRV_DELL_TECHNOLOGIES,Dell Technologies,turnkey_oem,1,2,1,United States,"Round Rock, TX",https://www.dell.com/en-us/lp/dt/dell-ai-factory-with-nvidia,GPU Smith / EuroHPC / Schneider Electric,,,,,,,
+PRV_SUPERMICRO,Supermicro,turnkey_oem,1,2,1,United States,"San Jose, CA",https://www.supermicro.com/en/solutions/ai-factory,NVIDIA Documentation Hub / GPU Smith,,,,,,,
+PRV_HEWLETT_PACKARD_ENTERPRISE_H,Hewlett Packard Enterprise (HPE),turnkey_oem,1,2,1,United States,"Spring, TX",https://www.hpe.com/us/en/solutions/artificial-intelligence.html,GPU Smith / EuroHPC,,,,,,,
+PRV_LENOVO,Lenovo,turnkey_oem,1,2,1,United States,"Morrisville, NC",https://www.lenovo.com/us/en/servers-storage/solutions/ai/,GPU Smith / TechTarget,,,,,,,
+PRV_FOXCONN_HON_HAI_PRECISION_IN,Foxconn (Hon Hai Precision Industry),turnkey_oem,1,2,1,Taiwan,New Taipei City,https://www.foxconn.com,GPU Smith,,,,,,,
+PRV_QUANTA_CLOUD_TECHNOLOGY_QCT,Quanta Cloud Technology (QCT),turnkey_oem,1,2,1,Taiwan,Taoyuan,https://www.qct.io,GPU Smith,,,,,,,
+PRV_NETWEB_TECHNOLOGIES_INDIA,Netweb Technologies India,turnkey_oem,1,2,1,India,"Faridabad, Haryana",https://netwebindia.com,NVIDIA Blog / NewsBytes India,,,,,,,
+PRV_BULL_EVIDEN_ATOS,Bull / Eviden (Atos),turnkey_oem,1,2,1,France,Les Clayes-sous-Bois (Paris),https://eviden.com/solutions/digital-cloud/advanced-computing/,EuroHPC JU / Continental Brief,,,,,,,
+PRV_E4_COMPUTER_ENGINEERING,E4 Computer Engineering,turnkey_oem,1,2,1,Italy,Scandiano,https://www.e4company.com,EuroHPC JU / Continental Brief,,,,,,,
+PRV_SCHNEIDER_ELECTRIC,Schneider Electric,turnkey_oem,1,2,1,France,Rueil-Malmaison (Paris),https://www.se.com/in/en/work/solutions/ai-factory/ai-ecosystem-partners/,Schneider Electric India / TechTarget,,,,,,,
+PRV_VERTIV,Vertiv,turnkey_oem,1,2,1,United States,"Westerville, OH",https://www.vertiv.com,NewsBytes India,,,,,,,
+PRV_VAST_DATA,VAST Data,turnkey_oem,1,2,1,United States,"New York, NY",https://www.vastdata.com,ESDS Official Website,,,,,,,
+PRV_NOKIA,Nokia,turnkey_oem,1,2,1,Finland,Espoo,https://www.nokia.com/networks/data-center-networks/,ETDatacenters,,,,,,,
+PRV_DELOITTE_INDIA,Deloitte India,turnkey_oem,1,2,1,India,Mumbai,https://www2.deloitte.com/in/en.html,ETDatacenters,,,,,,,
+PRV_SPACEXAI,SpaceXAI (xAI),captive_intel,0,3,1,United States,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_ORACLE,Oracle Cloud,hyperscaler,1,2,1,United States,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_META,Meta,captive_intel,0,3,1,United States,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_UNKNOWN_COLO,Unknown / Third-Party Colocation,colocation_shell,1,2,1,Malaysia,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_AIXPV,AI XPV Platform,colocation_shell,1,2,1,United States,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_BYTEDANCE,ByteDance,captive_intel,0,3,1,Malaysia,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_HUAWEI,Huawei,captive_intel,0,3,1,China,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_CU,China Unicom,captive_intel,0,3,1,China,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_CM,China Mobile,captive_intel,0,3,1,China,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_MISTRAL,Mistral AI,captive_intel,0,3,1,France,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_ALIBABA,Alibaba,captive_intel,0,3,1,China,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_NSCALE,Nscale,neocloud,1,2,1,Portugal,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,
+PRV_CIPHER,Cipher Digital (Mining),colocation_shell,1,2,1,United States,,,Epoch AI AI Data Centers (CC BY 4.0),,,,,,,

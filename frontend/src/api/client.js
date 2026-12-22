@@ -1,0 +1,139 @@
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+
+async function request(path, options = {}) {
+  const url = `${API_BASE}${path}`;
+  const isFormData = options.body instanceof FormData;
+  const headers = isFormData
+    ? options.headers || {}
+    : { 'Content-Type': 'application/json', ...(options.headers || {}) };
+
+  const resp = await fetch(url, { ...options, headers });
+  if (!resp.ok) {
+    let detail = `${resp.status} ${resp.statusText}`;
+    try {
+      const errJson = await resp.json();
+      if (errJson.detail) detail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail);
+    } catch {
+      // ignore json parse failure
+    }
+    throw new Error(detail);
+  }
+  return resp.json();
+}
+
+export const api = {
+  baseUrl: API_BASE,
+  health: () => request('/api/health'),
+  getMap: (params = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== false) {
+        qs.set(k, String(v));
+      }
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/api/map${suffix}`);
+  },
+  getFacility: (id) => request(`/api/facilities/${encodeURIComponent(id)}`),
+  getProviders: (params = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== false) {
+        qs.set(k, String(v));
+      }
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/api/providers${suffix}`);
+  },
+  getChips: () => request('/api/chips'),
+  parseBriefJson: (raw_text, is_confidential) =>
+    request('/api/briefs/parse', {
+      method: 'POST',
+      body: JSON.stringify({ raw_text, is_confidential }),
+    }),
+  parseBriefForm: (formData) =>
+    request('/api/briefs/parse', {
+      method: 'POST',
+      body: formData,
+    }),
+  matchBrief: (spec) =>
+    request('/api/briefs/match', {
+      method: 'POST',
+      body: JSON.stringify(spec),
+    }),
+  listBriefs: () => request('/api/briefs'),
+  getBrief: (briefId) => request(`/api/briefs/${encodeURIComponent(briefId)}`),
+  createRFQ: (payload) =>
+    request('/api/rfq/create', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  listRFQs: () => request('/api/rfq/list'),
+  getRFQ: (rfqId) => request(`/api/rfq/${encodeURIComponent(rfqId)}`),
+  getVendorRFQ: (token) => request(`/api/rfq/token/${encodeURIComponent(token)}`),
+  submitVendorQuote: (token, payload) =>
+    request(`/api/rfq/token/${encodeURIComponent(token)}/quote`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createBenchmark: (payload) =>
+    request('/api/benchmarks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getDemandRadar: () => request('/api/analytics/demand-radar'),
+  getAttribution: () => request('/api/attribution'),
+  evaluateQuote: (payload) =>
+    request('/api/pricing/evaluate-quote', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getPricingModelStats: () => request('/api/pricing/model-stats'),
+  simulateBrokerage: (payload) =>
+    request('/api/brokerage/simulate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createPartnerSubmission: (payload) =>
+    request('/api/partners/submissions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  listPartnerSubmissions: (status) =>
+    request(`/api/partners/submissions${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  approvePartnerSubmission: (submissionId, reviewer_notes = null) =>
+    request(`/api/partners/submissions/${encodeURIComponent(submissionId)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewer_notes }),
+    }),
+  rejectPartnerSubmission: (submissionId, reviewer_notes = null) =>
+    request(`/api/partners/submissions/${encodeURIComponent(submissionId)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewer_notes }),
+    }),
+  listLiveOverlays: () => request('/api/partners/overlays'),
+  deleteLiveOverlay: (overlayId) =>
+    request(`/api/partners/overlays/${encodeURIComponent(overlayId)}`, {
+      method: 'DELETE',
+    }),
+  exportBOQ: async (payload) => {
+    const resp = await fetch(`${API_BASE}/api/export/boq`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!resp.ok) {
+      throw new Error(`Export failed: ${resp.status}`);
+    }
+    const blob = await resp.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = (payload.anonymized_code || 'ESDS_AI_Factory_BoQ').replace(/\s+/g, '_');
+    a.download = `${safeName}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
+};

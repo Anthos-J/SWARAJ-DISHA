@@ -1,0 +1,433 @@
+"""Strict Pydantic v2 request and response schemas for Global AI Factory Atlas."""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+WorkloadType = Literal["pre_training", "fine_tuning", "inference", "hybrid_train_infer"]
+PrecisionType = Literal["fp16", "bf16", "fp8"]
+OwnershipMode = Literal["rent_cloud", "build_own", "either"]
+DispatchStatus = Literal["pending", "quoted", "shortlisted"]
+
+
+class ClientBriefInput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    client_name: str = Field(default="Confidential Enterprise Client", min_length=1, max_length=200)
+    is_confidential: bool = False
+    raw_input_text: Optional[str] = None
+    workload_type: WorkloadType = "pre_training"
+    model_params_b: float = Field(default=70.0, gt=0.1, le=2000.0)
+    concurrent_users: int = Field(default=1000, ge=0, le=50_000_000)
+    precision: PrecisionType = "bf16"
+    requested_gpu: Optional[str] = None
+    requested_gpu_count: Optional[int] = Field(default=None, ge=1, le=131072)
+    ownership_mode: OwnershipMode = "rent_cloud"
+    target_region: Optional[str] = None
+    residency_country: Optional[str] = None
+    compliance_required: list[str] = Field(default_factory=list)
+    timeline_weeks: int = Field(default=13, ge=1, le=260)
+    contract_months: int = Field(default=36, ge=1, le=120)
+    max_budget_usd: Optional[float] = Field(default=None, gt=0)
+    include_depin: bool = False
+    include_consumer: bool = False
+    storage_network_uplift_pct: float = Field(default=12.0, ge=0.0, le=100.0)
+    managed_aiops_pct: float = Field(default=8.0, ge=0.0, le=100.0)
+
+    @field_validator("requested_gpu")
+    @classmethod
+    def normalize_empty_gpu(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        s = v.strip()
+        return s if s else None
+
+    @field_validator("residency_country", "target_region")
+    @classmethod
+    def normalize_empty_str(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        s = v.strip()
+        return s if s else None
+
+
+class ParsedBriefResponse(BaseModel):
+    parser_mode: Literal["llm", "deterministic_fallback"]
+    parser_provider: str
+    extracted_text_preview: str
+    spec: ClientBriefInput
+    warnings: list[str] = Field(default_factory=list)
+
+
+class SizingOutput(BaseModel):
+    selected_gpu: str
+    physics_chip_name: str
+    physics_alias_note: Optional[str] = None
+    gpu_count: int
+    weight_memory_gb: float
+    total_vram_required_gb: float
+    vram_per_gpu_gb: float
+    tdp_watts_per_gpu: float
+    approx_chip_cost_usd: Optional[float] = None
+    cluster_power_mw: float
+    pue_and_overhead_multiplier: float = 1.45
+    requires_high_speed_fabric: bool
+    node_count_8gpu: int
+    sizing_rationale: str
+
+
+class FitSubScores(BaseModel):
+    hardware: float
+    readiness: float
+    tco: float
+    compliance: float
+    trust: float
+
+
+class PricingOption(BaseModel):
+    offering_id: Optional[str] = None
+    gpu_label: str
+    commitment_tier: Optional[str] = None
+    usd_per_gpu_hour: Optional[float] = None
+    on_demand_usd_hr: Optional[float] = None
+    interconnect: str = "unverified_confirm_rfq"
+    is_from_price: bool = False
+    source_url: Optional[str] = None
+    checked_date: Optional[str] = None
+    pricing_status: str  # "verified_clean" | "enterprise_quote"
+    price_source: str = "atlas_clean"  # "atlas_clean" | "partner_verified_live"
+
+
+class FacilityTCO(BaseModel):
+    contract_months: int
+    total_hours: int
+    hourly_rate_usd: Optional[float] = None
+    commitment_tier_used: Optional[str] = None
+    on_demand_hourly_usd: Optional[float] = None
+    base_rental_usd: Optional[float] = None
+    storage_network_usd: Optional[float] = None
+    managed_aiops_usd: Optional[float] = None
+    total_rental_usd: Optional[float] = None
+    total_on_demand_usd: Optional[float] = None
+    rental_12m_usd: Optional[float] = None
+    rental_24m_usd: Optional[float] = None
+    rental_36m_usd: Optional[float] = None
+    turnkey_capex_usd: Optional[float] = None
+    turnkey_colocation_opex_usd: Optional[float] = None
+    turnkey_total_usd: Optional[float] = None
+    payback_month: Optional[int] = None
+    cost_of_delay_monthly_usd: float = 0.0
+    delay_risk_active: bool = False
+    delay_reason: Optional[str] = None
+
+
+class FacilityMatch(BaseModel):
+    rank: int
+    facility_id: str
+    provider_id: str
+    provider_name: str
+    site_name: str
+    supply_bucket: str
+    country: str
+    city_or_region: Optional[str] = None
+    lat: float
+    lng: float
+    coord_precision: str
+    status: str
+    energized_mw: Optional[float] = None
+    peak_planned_mw: Optional[float] = None
+    gpu_models: Optional[str] = None
+    compliance_tags: Optional[str] = None
+    official_url: Optional[str] = None
+    fit_score: float
+    sub_scores: FitSubScores
+    recommendation_badge: Optional[str] = None
+    pricing: PricingOption
+    tco: FacilityTCO
+    reasons: list[str] = Field(default_factory=list)
+    risks: list[str] = Field(default_factory=list)
+    is_esds_native: bool = False
+    has_live_overlay: bool = False
+    provenance_badge: Optional[str] = None
+    live_overlay: Optional[dict[str, Any]] = None
+
+
+class SplitLeg(BaseModel):
+    facility_id: str
+    provider_id: str
+    provider_name: str
+    site_name: str
+    supply_bucket: str
+    country: str
+    city_or_region: Optional[str] = None
+    lat: float
+    lng: float
+    gpu_label: str
+    usd_per_gpu_hour: Optional[float] = None
+    commitment_tier: Optional[str] = None
+    energized_mw: Optional[float] = None
+    status: str
+    interconnect: str = "unverified_confirm_rfq"
+    role_rationale: str
+
+
+class SplitPlan(BaseModel):
+    triggered: bool = True
+    trigger_reason: str
+    training_leg: SplitLeg
+    inference_leg: SplitLeg
+    estimated_savings_pct: Optional[float] = None
+    local_baseline_usd_hr: Optional[float] = None
+    unmapped_cheaper_reference: Optional[str] = None
+    rationale: str
+    arc_geojson: dict[str, Any]
+
+
+class TCOSummary(BaseModel):
+    gpu_label: str
+    gpu_count: int
+    contract_months: int
+    cluster_power_mw: float
+    global_clean_median_usd_hr: Optional[float] = None
+    global_clean_min_usd_hr: Optional[float] = None
+    global_on_demand_median_usd_hr: Optional[float] = None
+    turnkey_capex_usd: Optional[float] = None
+    turnkey_colocation_opex_usd: Optional[float] = None
+    turnkey_total_usd: Optional[float] = None
+    estimated_3yr_deal_value_usd: float
+    storage_network_uplift_pct: float
+    managed_aiops_pct: float
+    assumptions: list[str] = Field(default_factory=list)
+
+
+class MatchResponse(BaseModel):
+    brief_id: str
+    client_name: str
+    is_confidential: bool
+    sizing: SizingOutput
+    matches: list[FacilityMatch]
+    total_candidates_evaluated: int
+    split_plan: Optional[SplitPlan] = None
+    tco_summary: TCOSummary
+    created_at: str
+
+
+class SavedBriefSummary(BaseModel):
+    brief_id: str
+    client_name: str
+    is_confidential: bool
+    raw_input_text: str
+    workload_type: str
+    requested_gpu: str
+    gpu_count: int
+    cluster_power_mw: float
+    residency_country: Optional[str] = None
+    estimated_3yr_value_usd: Optional[float] = None
+    has_split_plan: bool
+    top_match_name: Optional[str] = None
+    created_at: str
+
+
+class RFQCreateRequest(BaseModel):
+    brief_id: Optional[str] = None
+    facility_ids: list[str] = Field(..., min_length=1, max_length=5)
+    client_label: Optional[str] = None
+    is_confidential: bool = True
+    gpu_label: Optional[str] = None
+    gpu_count: Optional[int] = Field(default=None, ge=1, le=131072)
+    cluster_power_mw: Optional[float] = Field(default=None, ge=0.0)
+    contract_months: int = Field(default=36, ge=1, le=120)
+    timeline_weeks: int = Field(default=13, ge=1, le=260)
+    compliance_required: list[str] = Field(default_factory=list)
+    requires_high_speed_fabric: bool = True
+    notes: Optional[str] = None
+
+
+class VendorQuoteSubmit(BaseModel):
+    quoted_usd_hr: float = Field(..., gt=0.0, le=500.0)
+    commitment_offered: str = Field(..., min_length=1, max_length=100)
+    handover_weeks: int = Field(..., ge=0, le=260)
+    sla_uptime_pct: float = Field(..., ge=50.0, le=100.0)
+    spare_node_pct: float = Field(default=5.0, ge=0.0, le=50.0)
+    interconnect_confirmed: str = Field(..., min_length=1, max_length=120)
+    vendor_notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+class BenchmarkCreate(BaseModel):
+    rfq_id: str
+    provider_id: str
+    nccl_busbw_gbps: float = Field(..., ge=0.0, le=5000.0)
+    tokens_per_sec: float = Field(..., ge=0.0, le=1_000_000.0)
+    storage_read_gbps: float = Field(..., ge=0.0, le=5000.0)
+    thermal_throttle_detected: bool = False
+    verified_by: str = Field(..., min_length=1, max_length=120)
+
+
+class QuoteEvaluationRequest(BaseModel):
+    gpu_label: str = Field(..., min_length=1, max_length=60)
+    commitment_tier: str = Field(default="reserved_3yr_plus", max_length=60)
+    quoted_usd_hr: float = Field(..., gt=0.0, le=500.0)
+    interconnect: str = Field(default="unverified_confirm_rfq", max_length=80)
+    supply_bucket: str = Field(default="neocloud", max_length=60)
+
+
+class QuoteEvaluation(BaseModel):
+    gpu_label: str
+    commitment_tier: str
+    quoted_usd_hr: float
+    benchmark_usd_hr: float
+    empirical_median_usd_hr: Optional[float] = None
+    emp_min_usd_hr: Optional[float] = None
+    p25_usd_hr: Optional[float] = None
+    p75_usd_hr: Optional[float] = None
+    emp_max_usd_hr: Optional[float] = None
+    ml_predicted_usd_hr: float
+    sample_count: int
+    method: Literal["empirical_plus_ml", "ml_ridge_estimate"]
+    delta_pct: float
+    verdict: Literal["Strong Deal", "Fair Market", "Above Market"]
+    model_cv_r2: float
+    model_cv_mae_usd_hr: float
+    training_rows: int
+    caveat: str
+
+
+class PricingModelStats(BaseModel):
+    training_rows: int
+    outlier_rows_excluded: int
+    imputed_row_count: int
+    cv_r2: float
+    cv_mae_usd_hr: float
+    cv_mape_pct: float
+    supported_gpus: list[str]
+    physics_medians: dict[str, float]
+
+
+def _default_fx_rate() -> float:
+    try:
+        return float(os.getenv("USD_TO_INR_RATE", "85.0"))
+    except ValueError:
+        return 85.0
+
+
+class BrokerageSimulationRequest(BaseModel):
+    gpu_label: str = Field(default="B300", min_length=1, max_length=60)
+    gpu_count: int = Field(default=64, ge=1, le=8192)
+    contract_months: int = Field(default=36, ge=1, le=60)
+    wholesale_usd_hr: float = Field(..., gt=0.0, le=100.0)
+    fx_usd_to_inr: float = Field(default_factory=_default_fx_rate, gt=0.0, le=500.0)
+    wholesale_spread_pct: float = Field(default=6.0, ge=0.0, le=50.0)
+    include_swaraj_portable_cloud: bool = True
+    swaraj_portable_cloud_pct: float = Field(default=8.0, ge=0.0, le=50.0)
+    include_swaraj_bodhi_aiops: bool = True
+    swaraj_bodhi_aiops_pct: float = Field(default=5.0, ge=0.0, le=50.0)
+    include_managed_security: bool = True
+    managed_security_pct: float = Field(default=4.0, ge=0.0, le=50.0)
+    include_fx_hedge_buffer: bool = True
+    fx_hedge_buffer_pct: float = Field(default=3.0, ge=0.0, le=50.0)
+
+
+class BrokerageLineItem(BaseModel):
+    key: str
+    label: str
+    enabled: bool
+    pct_of_wholesale: float
+    amount_usd: float
+    amount_inr_cr: float
+
+
+class BrokerageSimulationResult(BaseModel):
+    gpu_label: str
+    gpu_count: int
+    contract_months: int
+    total_gpu_hours: int
+    wholesale_usd_hr: float
+    fx_usd_to_inr: float
+    wholesale_total_usd: float
+    wholesale_total_inr_cr: float
+    line_items: list[BrokerageLineItem]
+    swaraj_cloud_usd: float
+    swaraj_bodhi_usd: float
+    managed_security_usd: float
+    fx_hedge_usd: float
+    spread_usd: float
+    total_uplift_usd: float
+    total_uplift_inr_cr: float
+    client_total_usd: float
+    client_total_inr_cr: float
+    effective_client_usd_hr: float
+    effective_client_inr_hr: float
+    total_markup_pct: float
+    gross_margin_pct: float
+
+
+class BOQExportRequest(BaseModel):
+    brief_id: Optional[str] = None
+    facility_ids: list[str] = Field(..., min_length=1, max_length=5)
+    gpu_label: str = "B300"
+    gpu_count: int = Field(default=64, ge=1, le=131072)
+    contract_months: int = Field(default=36, ge=1, le=120)
+    timeline_weeks: int = Field(default=13, ge=1, le=260)
+    storage_network_uplift_pct: float = Field(default=12.0, ge=0.0, le=100.0)
+    managed_aiops_pct: float = Field(default=8.0, ge=0.0, le=100.0)
+    client_name: str = "Confidential Enterprise Client"
+    is_confidential: bool = True
+    compliance_required: list[str] = Field(default_factory=list)
+    anonymized_code: Optional[str] = None
+    brokerage_scenario: Optional[BrokerageSimulationRequest] = None
+    brokerage_items: Optional[list[dict[str, Any]]] = None
+
+
+SubmissionType = Literal["claim_existing_pin", "map_unmapped_provider", "new_facility"]
+
+
+class PartnerSubmissionCreate(BaseModel):
+    submission_type: SubmissionType
+    facility_id: Optional[str] = None
+    provider_id: Optional[str] = None
+    provider_name: Optional[str] = Field(default=None, max_length=200)
+    site_name: Optional[str] = Field(default=None, max_length=240)
+    supply_bucket: str = Field(default="neocloud", max_length=60)
+    country: Optional[str] = Field(default=None, max_length=100)
+    city_or_region: Optional[str] = Field(default=None, max_length=160)
+    lat: Optional[float] = Field(default=None, ge=-90.0, le=90.0)
+    lng: Optional[float] = Field(default=None, ge=-180.0, le=180.0)
+    available_gpu_model: str = Field(..., min_length=1, max_length=100)
+    available_gpu_count: int = Field(..., gt=0, le=131072)
+    wholesale_usd_hr: Optional[float] = Field(default=None, gt=0.0, le=500.0)
+    commitment_offered: str = Field(default="reserved_3yr_plus", min_length=1, max_length=80)
+    handover_weeks: Optional[int] = Field(default=None, ge=0, le=260)
+    interconnect_confirmed: str = Field(default="unverified_confirm_rfq", min_length=1, max_length=120)
+    energized_mw_live: Optional[float] = Field(default=None, ge=0.0, le=10000.0)
+    cooling_type: Optional[str] = Field(default=None, max_length=160)
+    compliance_notes: Optional[str] = Field(default=None, max_length=1000)
+    contact_name: str = Field(..., min_length=1, max_length=160)
+    contact_email: str = Field(..., min_length=3, max_length=200)
+    evidence_url: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("evidence_url")
+    @classmethod
+    def validate_evidence_url(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        s = v.strip()
+        if not s:
+            return None
+        if not (s.startswith("http://") or s.startswith("https://")):
+            raise ValueError("evidence_url must start with http:// or https://")
+        return s
+
+    @field_validator("facility_id", "provider_id", "provider_name", "site_name", "country", "city_or_region")
+    @classmethod
+    def strip_optional(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        s = v.strip()
+        return s if s else None
+
+
+class PartnerReviewRequest(BaseModel):
+    reviewer_notes: Optional[str] = Field(default=None, max_length=1000)
