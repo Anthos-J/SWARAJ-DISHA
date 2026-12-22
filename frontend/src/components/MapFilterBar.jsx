@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Eye,
   MapPin,
+  Radio,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAtlas } from '../state/AtlasContext';
 import { BUCKET_META } from '../utils/formatters';
+import { LATENCY_HUBS, LATENCY_RINGS } from '../utils/geo';
 
 const MATCHABLE_BUCKETS = [
   'esds_native',
@@ -32,6 +34,8 @@ export default function MapFilterBar() {
     navigateSite,
     showCityLabels,
     setShowCityLabels,
+    latencyHub,
+    selectLatencyHub,
     activeMatch,
     matchRailOpen,
     theme,
@@ -201,8 +205,8 @@ export default function MapFilterBar() {
         </button>
       </div>
 
-      {/* Row 2: Clean single horizontal flex row — City Labels toggle + < Prev 1 / 165 Next > */}
-      <div className="pointer-events-auto flex items-center gap-2">
+      {/* Row 2: City Labels toggle, latency hub, and < Prev 1 / 165 Next > */}
+      <div className="pointer-events-auto flex flex-wrap items-center gap-2">
         <button
           onClick={() => setShowCityLabels((v) => !v)}
           title="Toggle major city labels below zoom 6"
@@ -215,6 +219,28 @@ export default function MapFilterBar() {
           <MapPin className={`h-3.5 w-3.5 ${showCityLabels ? 'text-champagne' : 'text-muted'}`} />
           <span>City Labels: {showCityLabels ? 'On' : 'Off'}</span>
         </button>
+
+        <label
+          title="Estimated fibre round-trip time, not measured"
+          className={`flex h-9 items-center gap-1.5 rounded-xl border pl-3 pr-1.5 text-[11px] font-medium shadow-panel backdrop-blur-md ${
+            latencyHub ? 'border-champagne bg-panel text-ivory' : 'border-hairline bg-panel/95 text-muted'
+          }`}
+        >
+          <Radio className={`h-3.5 w-3.5 ${latencyHub ? 'text-champagne' : 'text-muted'}`} />
+          <span>Latency from:</span>
+          <select
+            value={latencyHub?.id || ''}
+            onChange={(e) => selectLatencyHub(e.target.value)}
+            className="h-6 rounded-md border border-hairline bg-obsidian px-1 text-[11px] text-ivory focus:border-champagne focus:outline-none"
+          >
+            <option value="">Off</option>
+            {LATENCY_HUBS.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <div className="flex h-9 items-center gap-1 rounded-xl border border-hairline bg-panel/95 px-2 shadow-panel backdrop-blur-md">
           <button
@@ -238,6 +264,29 @@ export default function MapFilterBar() {
           </button>
         </div>
       </div>
+
+      {/* Row 3: ring key, only while latency is on */}
+      {latencyHub && (
+        <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-hairline bg-panel/95 px-3 py-1.5 text-[11px] text-ivory shadow-panel backdrop-blur-md">
+          {LATENCY_RINGS.map(({ ms, dash }) => (
+            <span key={ms} className="flex items-center gap-1.5">
+              <svg width="22" height="4" aria-hidden="true">
+                <line
+                  x1="0"
+                  y1="2"
+                  x2="22"
+                  y2="2"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeDasharray={dash?.join(' ')}
+                />
+              </svg>
+              &lt;{ms} ms
+            </span>
+          ))}
+          <span className="text-muted">Estimated fibre RTT, not measured</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -16,6 +16,14 @@ SovereigntyBand = Literal["Pass", "Conditional", "Gap"]
 DispatchStatus = Literal["pending", "quoted", "shortlisted"]
 
 
+class FreshnessProbeRequest(BaseModel):
+    """How many source links to check. Unknown fields, such as a URL, are refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    limit: int = Field(default=15, ge=1, le=15)
+
+
 class ClientBriefInput(BaseModel):
     model_config = ConfigDict(extra="ignore")
 

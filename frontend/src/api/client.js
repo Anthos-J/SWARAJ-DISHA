@@ -149,6 +149,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ reviewer_notes }),
     }),
+  getFreshness: (staleDays) => request(`/api/ops/freshness?stale_days=${staleDays}`),
+  probeFreshness: () => request('/api/ops/freshness/probe', { method: 'POST', body: '{}' }),
   listLiveOverlays: () => request('/api/partners/overlays'),
   deleteLiveOverlay: (overlayId) =>
     request(`/api/partners/overlays/${encodeURIComponent(overlayId)}`, {

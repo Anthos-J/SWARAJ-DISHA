@@ -32,6 +32,7 @@ uv pip install --python .venv\Scripts\python.exe -r backend\requirements.txt
 cd frontend
 npm.cmd install
 npm.cmd run build
+npm.cmd test
 
 # Start Frontend dev server (port 5173; pass VITE_API_URL when using backend port 8010)
 npm.cmd run dev -- --port 5173
@@ -59,8 +60,10 @@ $env:VITE_API_URL = "http://127.0.0.1:8010"; npm.cmd run dev -- --port 5173 --ho
 17. **Live overlays are per GPU model:** price, stock and fabric apply only when the live GPU fits the brief; spot and indicative rates never drive committed TCO. `LIVE_*` IDs are never reused.
 18. **Partner names in client files:** Name partners only through `client_labels.PartnerLabels`. Client Excel and PDF show "Partner A — neocloud, Mumbai" unless `reveal_partner_names` is set or the internal margin is included. ESDS is always named.
 19. **Sovereignty claims:** Cite only `backend/reference/regulations.json`, and never an entry marked superseded. Leave `approver` as `null` until a named person at ESDS approves it. Tags are listed claims, not verified certificates; partner notes earn half credit at most. An unknown owner shows "Undisclosed".
+20. **Latency is an estimate:** always label it "est." or "Estimated fibre RTT, not measured". Rings use one neutral ink colour with dash patterns; green stays reserved for ESDS. Rings are drawn below pins, and their layer IDs belong in `OUR_LAYER_IDS`.
+21. **Outbound link checks:** fetch external links only through `freshness.probe_url`. Never accept a URL from the caller, relax the address rules, or connect to a hostname instead of the checked address. The watcher never edits prices or dates.
 
-## 4. Module Boundaries (Phase 1 + Phase 2A–2C)
+## 4. Module Boundaries (Phase 1 + Phase 2A–2D)
 - `backend/config.py`: loads `.env` and provides `get_fx_rate()`. `backend/db.py` imports it first; keep it that way.
 - `backend/db.py`: RO `atlas.db` URI helper + RW `app_state.db` schema (`client_briefs`, `rfq_packs`, `rfq_dispatches`, `pilot_benchmarks`, `partner_submissions`, `live_facility_overlays`), idempotent 3-brief seed, `next_live_facility_id`, `make_live_provider_id`, and centralized read-time merge `load_merged_facilities(atlas_conn, state_conn)` (always preserving canonical `supply_bucket` and `is_matchable` from `atlas.db`).
 - `backend/schemas.py`: Strict Pydantic v2 request/response models incl. `QuoteEvaluation`, `PricingModelStats`, `BrokerageSimulationRequest`/`Result`, `PartnerSubmissionCreate`, `PartnerReviewRequest`.
@@ -70,11 +73,13 @@ $env:VITE_API_URL = "http://127.0.0.1:8010"; npm.cmd run dev -- --port 5173 --ho
 - `backend/exporter.py`: `openpyxl` styled Commercial BoQ generator (`3` client-safe sheets by default; optional `4th` internal tab `ESDS Brokerage Margin` with live Excel formulas when `brokerage_scenario` is supplied).
 - `backend/sovereignty.py`: six-pillar scorecard (`build_scorecard`), reading sites through `load_merged_facilities`. Overall cannot be Pass unless residency is Pass, nor when operations is a Gap.
 - `backend/reference/`: `regulations.json`, `operator_jurisdictions.json`, `compliance_tags.json`. Every new matchable tag needs a dictionary entry.
+- `backend/freshness.py`: age report and source link checker. Results are logged in `freshness_audit_logs`.
+- `frontend/src/utils/geo.js`: hubs, distance, latency estimate and all map circle geometry, tested by `geo.test.js`.
 - `backend/pdf_exporter.py`: `reportlab` proposal PDF, 3 client pages plus an optional stamped margin page. Fonts are in `backend/assets/fonts/`.
-- `backend/routers/`: `sovereignty_routes.py` (`POST /api/sovereignty/scorecard`), `map_routes.py`, `match_routes.py` (incl. `POST /api/compare/evaluate`), `deal_routes.py` (`/api/brokerage/defaults`, `/api/rfq/{id}/close`, `/api/pricing/evaluate-quote`, `/api/pricing/model-stats`, `/api/brokerage/simulate`, `/api/rfq/*`, `/api/benchmarks`, `/api/export/boq`, `/api/export/proposal-pdf`), `partner_routes.py` (`/api/partners/submissions`, `/api/partners/overlays`, approve/reject/delete with `400`/`409`/`422` guards & complete upsert on repeat claims), `analytics_routes.py`.
+- `backend/routers/`: `ops_routes.py` (`GET /api/ops/freshness`, `POST /api/ops/freshness/probe`), `sovereignty_routes.py` (`POST /api/sovereignty/scorecard`), `map_routes.py`, `match_routes.py` (incl. `POST /api/compare/evaluate`), `deal_routes.py` (`/api/brokerage/defaults`, `/api/rfq/{id}/close`, `/api/pricing/evaluate-quote`, `/api/pricing/model-stats`, `/api/brokerage/simulate`, `/api/rfq/*`, `/api/benchmarks`, `/api/export/boq`, `/api/export/proposal-pdf`), `partner_routes.py` (`/api/partners/submissions`, `/api/partners/overlays`, approve/reject/delete with `400`/`409`/`422` guards & complete upsert on repeat claims), `analytics_routes.py`.
 - `frontend/src/`: React 18 + Vite + Tailwind CSS v3 + MapLibre GL JS (**CARTO Positron Light** default + **CARTO Dark Matter** toggle, uniform normal-sized solid pins with ESDS sole green) + Recharts + Lucide icons. Default **Crisp Light** (`#F8FAFC`/`#FFFFFF`/`#E2E8F0`/`#0F172A`) + 1-click **Dark** Onyx & Champagne (`#0C0B0A`/`#161412`/`#D6B472`).
 - **Local Demo Auth Honesty:** `Partner Ops` approvals run in `Internal Demo Mode (ESDS Ops Review)` without enterprise OAuth/OIDC — no fake login screens.
-- `tests/`: `test_data_guardrails.py`, `test_engine.py`, `test_api.py`, `test_phase2.py`, `test_stage0.py`, `test_phase2c.py`. `conftest.py` gives every test its own temporary state DB.
+- `tests/`: `test_data_guardrails.py`, `test_engine.py`, `test_api.py`, `test_phase2.py`, `test_stage0.py`, `test_phase2c.py`, `test_phase2d.py`. `conftest.py` gives every test its own temporary state DB.
 - **Active Local Ports:** Backend runs on `http://127.0.0.1:8010` (fallback because Docker Desktop occupies `8000`). Frontend runs on `http://127.0.0.1:5173` with `VITE_API_URL=http://127.0.0.1:8010`.
 
 ## 5. CORS & SPA Routing

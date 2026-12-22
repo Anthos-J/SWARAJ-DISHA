@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import io
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 from xml.sax.saxutils import escape
@@ -34,7 +34,7 @@ from reportlab.platypus import (
 )
 
 from backend.client_labels import PartnerLabels
-from backend.config import get_fx_rate
+from backend.config import IST, get_fx_rate
 from backend.engine import (
     COLO_USD_PER_KW_MONTH,
     ESDS_ELEVATION_GAP,
@@ -88,7 +88,6 @@ TIER_LABELS = {
     "on_demand": "On-demand",
 }
 INTERCONNECT_CONFIRM = "Confirm via RFQ"
-IST = timezone(timedelta(hours=5, minutes=30))
 
 MARGIN = 16 * mm
 CONTENT_WIDTH = A4[0] - 2 * MARGIN

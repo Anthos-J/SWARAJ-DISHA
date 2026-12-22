@@ -15,6 +15,7 @@ import { api } from '../api/client';
 import { useAtlas } from '../state/AtlasContext';
 import { formatMw, formatRate, getBucketMeta } from '../utils/formatters';
 import { FairMarketBadge } from './BlindRFQDealRoom';
+import FreshnessAudit from './FreshnessAudit';
 
 // Explicit user-clickable city presets — NEVER auto-populated on modal open
 const CITY_PRESETS = [
@@ -37,7 +38,7 @@ export default function PartnerAdminQueue() {
     showToast,
   } = useAtlas();
 
-  const [subTab, setSubTab] = useState('pending'); // 'pending' | 'overlays' | 'unmapped'
+  const [subTab, setSubTab] = useState('pending'); // 'pending' | 'overlays' | 'unmapped' | 'freshness'
   const [submissions, setSubmissions] = useState([]);
   const [overlays, setOverlays] = useState([]);
   const [unmappedData, setUnmappedData] = useState({ providers: [], meta: null });
@@ -236,11 +237,14 @@ export default function PartnerAdminQueue() {
           onClick={() => setSubTab('unmapped')}
           label={`Unmapped Cloud Queue (${unmappedData.providers?.length ?? 72} matchable / ${unmappedData.meta?.total_unmapped ?? 91} total)`}
         />
+        <TabBtn active={subTab === 'freshness'} onClick={() => setSubTab('freshness')} label="Freshness Audit" />
       </div>
 
       {/* Body */}
       <div className="flex-1 overflow-auto">
-        {loading ? (
+        {subTab === 'freshness' ? (
+          <FreshnessAudit />
+        ) : loading ? (
           <div className="py-12 text-center text-xs text-muted">Loading partner operations queue...</div>
         ) : subTab === 'pending' ? (
           submissions.length === 0 ? (

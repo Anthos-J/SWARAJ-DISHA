@@ -4,8 +4,8 @@
 **Organization:** ESDS Software Solution (ESDS)\
 **Repository:** `Anthos-J/SWARAJ-DISHA` (`main`)\
 **Last audited:** 2026-12-23, against commit `736d961`\
-**Current status:** Phases 1, 2A and 2B are **built**. Stage 0 repairs and Phase 2C are **done** (2026-12-23).\
-**Next step:** 2D → Hardening & demo → Phase 3.
+**Current status:** Phases 1, 2A and 2B are **built**. Stage 0 repairs, Phase 2C and Phase 2D are **done** (2026-12-23).\
+**Next step:** Hardening & demo → Phase 3.
 
 **How to use this file:** work top to bottom. Every task has an ID, the files it touches, and a "Done when" test. Do not start a stage until the previous stage's exit gate passes. Tick the box when the task is merged.
 
@@ -41,8 +41,8 @@ There is no login today, so these limits are only enforced by what each response
 | **Phase 2B** | Partner claim portal, live overlays, Partner Ops queue | ✅ Built — repaired in Stage 0 |
 | **Stage 0** | Baseline repair (15 findings) | ✅ Done 2026-12-23 |
 | **Phase 2C** | Sovereignty scorecard, executive proposal PDF | ✅ Done 2026-12-23 |
-| **Phase 2D** | Latency rings, freshness watcher | ⏳ **NEXT** |
-| **Phase 2E** | Hardening, branding, docs, demo script | ⏳ After 2D |
+| **Phase 2D** | Latency rings, freshness watcher | ✅ Done 2026-12-23 |
+| **Phase 2E** | Hardening, branding, docs, demo script | ⏳ **NEXT** |
 | **Phase 3** | Identity, deployment, pipelines, billing, telemetry | 🔮 Post-demo |
 
 ### Audit baseline (2026-12-23, before Stage 0)
@@ -339,32 +339,65 @@ Choices made while building:
 
 ### 2D.1 Latency rings — new `frontend/src/utils/geo.js`; `WarRoomMap.jsx`, `MapFilterBar.jsx`, `FacilityDossier.jsx`
 
-- [ ] Move the existing circle maths out of `WarRoomMap.jsx` into `geo.js`; add `haversineKm`, `estimateRttMs`, `buildLatencyRings`.
-- [ ] Hubs: Mumbai, Delhi NCR, Bengaluru, Singapore, Abu Dhabi, Frankfurt, Ashburn. Default Off.
-- [ ] Rings at 1,200 / 3,200 / 6,500 km. The formula `round(km × 1.35 / 100 + 3)` gives 19 / 46 / 91 ms there, so the <20 / <50 / <100 ms labels hold.
-- [ ] **Handle the pole.** The 6,500 km ring spans 58.5° of latitude, so it crosses the North Pole from Frankfurt (108.6°) and Ashburn (97.5°). A plain polygon will draw as a broken shape. Build those rings as a band closed along the map's top edge, and keep longitudes continuous across 180°.
-- [ ] **Colour conflict to avoid:** an emerald ring would break "ESDS is the only green". Use one neutral ink colour with different dash patterns (D7) and a "20 / 50 / 100 ms" label on each ring.
-- [ ] Draw rings below pins and never intercept clicks. Add the new layer IDs to `OUR_LAYER_IDS`, and re-add them after each theme switch.
-- [ ] Tooltip and dossier show "~46 ms est. from Mumbai". Legend: "Estimated fibre RTT, not measured". For `capital_country_level` and `amcompute_region_centroid` pins, add "approximate location".
-- [ ] Check the filter bar at 1280 px, where another control may wrap.
-- [ ] Add `vitest` for `geo.js`: known distances, ring closure, Frankfurt and Ashburn pole cases.
+- [x] Move the existing circle maths out of `WarRoomMap.jsx` into `geo.js`; add `haversineKm`, `estimateRttMs`, `buildLatencyRings`.
+- [x] Hubs: Mumbai, Delhi NCR, Bengaluru, Singapore, Abu Dhabi, Frankfurt, Ashburn. Default Off.
+- [x] Rings at 1,200 / 3,200 / 6,500 km. The formula `round(km × 1.35 / 100 + 3)` gives 19 / 46 / 91 ms there, so the <20 / <50 / <100 ms labels hold.
+- [x] **Handle the pole.** The 6,500 km ring spans 58.5° of latitude, so it crosses the North Pole from Frankfurt (108.6°) and Ashburn (97.5°). A plain polygon will draw as a broken shape. Build those rings as a band closed along the map's top edge, and keep longitudes continuous across 180°.
+- [x] **Colour conflict to avoid:** an emerald ring would break "ESDS is the only green". Use one neutral ink colour with different dash patterns (D7) and a "20 / 50 / 100 ms" label on each ring.
+- [x] Draw rings below pins and never intercept clicks. Add the new layer IDs to `OUR_LAYER_IDS`, and re-add them after each theme switch.
+- [x] Tooltip and dossier show "~46 ms est. from Mumbai". Legend: "Estimated fibre RTT, not measured". For `capital_country_level` and `amcompute_region_centroid` pins, add "approximate location".
+- [x] Check the filter bar at 1280 px, where another control may wrap.
+- [x] Add `vitest` for `geo.js`: known distances, ring closure, Frankfurt and Ashburn pole cases.
 
 ### 2D.2 Freshness watcher — new `backend/freshness.py`, new `backend/routers/ops_routes.py`
 
-- [ ] New `freshness_audit_logs` table in `app_state.db`: ID, URL, host, linked entity, result, HTTP code, latency, checked time, error class.
-- [ ] `GET /api/ops/freshness?stale_days=30` — read-only age report for offerings, facilities and overlays, grouped by source.
-- [ ] **Expect a cliff.** 996 clean prices are dated 2026-12-01 and 25 are dated 2026-10-17. At 30 days only the 25 are stale today; from 2027-01-01 all 1,021 will be. Show age bands (0–30, 31–60, 61–90, 90+) so the page stays useful.
-- [ ] `POST /api/ops/freshness/probe` — 1 to 15 URLs per run, least recently checked first. There are 258 distinct URLs, so full coverage takes 18 runs; show progress. Allow one run at a time.
-- [ ] **SSRF protection.** Partner `evidence_url` values are untrusted. Allow only `http`/`https` on ports 80/443; resolve DNS and reject any non-global IPv4 or IPv6 address; connect to the checked address; re-check every redirect (maximum 3); no proxy settings, cookies or credentials; 5-second timeout; read headers plus at most 64 KB.
-- [ ] Try `HEAD`, then `GET`. Results: *Reachable*, *Restricted* (401/403/429), *Broken* (404/410), *Server error*, *Unreachable*, *Blocked by policy*. "Restricted" is not dead.
-- [ ] State on screen that a reachable page does not prove the price is still right. The watcher never edits prices or dates.
-- [ ] Frontend: fourth `Partner Ops` tab, `Freshness Audit`, with threshold, age bands, probe button, status pills and `Request Partner Update`, which opens a prefilled claim form.
+- [x] New `freshness_audit_logs` table in `app_state.db`: ID, URL, host, linked entity, result, HTTP code, latency, checked time, error class.
+- [x] `GET /api/ops/freshness?stale_days=30` — read-only age report for offerings, facilities and overlays, grouped by source.
+- [x] **Expect a cliff.** 996 clean prices are dated 2026-12-01 and 25 are dated 2026-10-17. At 30 days only the 25 are stale today; from 2027-01-01 all 1,021 will be. Show age bands (0–30, 31–60, 61–90, 90+) so the page stays useful.
+- [x] `POST /api/ops/freshness/probe` — 1 to 15 URLs per run, least recently checked first. There are 258 distinct URLs, so full coverage takes 18 runs; show progress. Allow one run at a time.
+- [x] **SSRF protection.** Partner `evidence_url` values are untrusted. Allow only `http`/`https` on ports 80/443; resolve DNS and reject any non-global IPv4 or IPv6 address; connect to the checked address; re-check every redirect (maximum 3); no proxy settings, cookies or credentials; 5-second timeout; read headers plus at most 64 KB.
+- [x] Try `HEAD`, then `GET`. Results: *Reachable*, *Restricted* (401/403/429), *Broken* (404/410), *Server error*, *Unreachable*, *Blocked by policy*. "Restricted" is not dead.
+- [x] State on screen that a reachable page does not prove the price is still right. The watcher never edits prices or dates.
+- [x] Frontend: fourth `Partner Ops` tab, `Freshness Audit`, with threshold, age bands, probe button, status pills and `Request Partner Update`, which opens a prefilled claim form.
 
 ### 2D.3 Tests — `tests/test_phase2d.py`
 
-- [ ] Stale counts at fixed dates (inject the clock); limits 0 and 16 rejected; blocked: `localhost`, `127.0.0.1`, `10.x`, `169.254.169.254`, `[::1]`, IPv4-mapped IPv6, decimal IPs, a public host resolving to a private address, and a redirect to a private address. All network calls mocked.
+- [x] Stale counts at fixed dates (inject the clock); limits 0 and 16 rejected; blocked: `localhost`, `127.0.0.1`, `10.x`, `169.254.169.254`, `[::1]`, IPv4-mapped IPv6, decimal IPs, a public host resolving to a private address, and a redirect to a private address. All network calls mocked.
 
 **Exit gate:** tests pass; all 7 hubs viewed in both themes; one real probe run logged; data hashes unchanged.
+
+### Result (2026-12-23)
+
+| Check | Result |
+| :--- | :--- |
+| Backend tests | 247 of 247 pass (120 earlier + 127 new in `tests/test_phase2d.py`) |
+| Frontend tests | 18 of 18 pass (`npm.cmd test`); build passes |
+| Data hashes | Unchanged |
+| Browser | All 7 hubs in Light and Dark at 1280 px; tooltip, dossier, clicking a pin through a ring; Freshness Audit in both themes; phone width |
+| Real probe | 9 runs, 135 of 258 links: 128 reachable, 2 restricted, 3 broken, 1 server error, 1 timeout |
+| Still open | The other 123 links; the probe has not been run on the real `app_state.db` |
+
+Links that failed on 2026-12-23. Open each by hand before changing any data, since some sites refuse automated checks:
+
+| Link | Result |
+| :--- | :--- |
+| `novita.ai/gpu-baremetal` (Novita prices, also 67 days old) | 404 |
+| `eviden.com/solutions/digital-cloud/advanced-computing/` | 404 |
+| `investor.galaxy.com` Q3 2025 results page (Coreweave Helios) | 404 |
+| `it4lia-aifactory.eu` | 502 |
+| `fluence.ai/gpu-cloud` | Timed out |
+
+Choices made while building:
+
+- The ring key and "Estimated fibre RTT, not measured" sit under the hub selector, because the shortlist tray covered the bottom legend.
+- Choosing a hub moves the map to it, so its rings are in view.
+- Link checks cover clean prices, sellable sites and approved overlays (258 links today). Intel-only sites count in the age table but are not checked.
+- The caller can choose only how many links to check, never a URL.
+- Only response headers are read, not the 64 KB of page text the plan allowed. Nothing uses the text.
+- Python's own "is this public" test accepts multicast and some IPv6 forms of private addresses, so the checker uses a stricter rule.
+- Other refusals, such as 405, count as Restricted. More than 3 redirects counts as Unreachable.
+- "Today" is the date in India, as in the PDFs.
+- The one-run-at-a-time lock works within one server process. Phase 3 needs a shared lock if the API runs several.
 
 ---
 

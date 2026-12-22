@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import math
 import os
+from datetime import timedelta, timezone
 
 from dotenv import load_dotenv
 
 load_dotenv()
 
 DEFAULT_USD_TO_INR_RATE = 85.0
+IST = timezone(timedelta(hours=5, minutes=30))  # "today" in reports and PDFs is the date in India
 
 
 def get_fx_rate() -> float:

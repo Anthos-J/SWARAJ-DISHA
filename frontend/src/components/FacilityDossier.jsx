@@ -32,6 +32,7 @@ import {
   formatRate,
   getBucketMeta,
 } from '../utils/formatters';
+import { latencyNote } from '../utils/geo';
 
 export default function FacilityDossier() {
   const {
@@ -42,6 +43,7 @@ export default function FacilityDossier() {
     focusFacility,
     deskMode,
     theme,
+    latencyHub,
   } = useAtlas();
   const isDark = theme === 'dark';
   const showWholesale = deskMode === 'brokerage';
@@ -77,6 +79,7 @@ export default function FacilityDossier() {
   const coLocated = dossier?.co_located_facilities || [];
 
   const inShortlist = shortlistIds.includes(selectedFacilityId);
+  const latency = latencyNote(latencyHub, fac);
   const bm = fac ? getBucketMeta(fac.supply_bucket) : null;
   const precMeta = fac
     ? PRECISION_LABELS[fac.coord_precision] || {
@@ -324,6 +327,7 @@ export default function FacilityDossier() {
                 value={`${Number(fac.lat).toFixed(4)}, ${Number(fac.lng).toFixed(4)}`}
                 mono
               />
+              {latency && <SpecRow label="Fibre Latency" value={latency} />}
               {fac.current_capex_usd_b != null && (
                 <SpecRow label="CapEx (2025 USD)" value={`$${Number(fac.current_capex_usd_b).toFixed(2)}B`} mono />
               )}

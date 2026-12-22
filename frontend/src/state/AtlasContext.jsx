@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { DEFAULT_BROKERAGE_DESK } from '../utils/brokerage';
+import { LATENCY_HUBS } from '../utils/geo';
 
 const AtlasContext = createContext(null);
 const SHORTLIST_STORAGE_KEY = 'esds_atlas_shortlist_v1';
@@ -35,6 +36,7 @@ export function AtlasProvider({ children }) {
     }
   });
   const [showCityLabels, setShowCityLabels] = useState(false);
+  const [latencyHub, setLatencyHub] = useState(null); // an entry of LATENCY_HUBS, or null when off
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -206,6 +208,13 @@ export function AtlasProvider({ children }) {
     }
   }, []);
 
+  // Zoomed out far enough to show the 100 ms ring
+  const selectLatencyHub = useCallback((hubId) => {
+    const hub = LATENCY_HUBS.find((h) => h.id === hubId) || null;
+    setLatencyHub(hub);
+    if (hub) setFlyTarget({ lng: hub.lng, lat: hub.lat, zoom: 2, ts: Date.now() });
+  }, []);
+
   const navigateSite = useCallback(
     (delta) => {
       const feats = mapData.features || [];
@@ -250,6 +259,8 @@ export function AtlasProvider({ children }) {
       toggleTheme,
       showCityLabels,
       setShowCityLabels,
+      latencyHub,
+      selectLatencyHub,
       briefModalOpen,
       setBriefModalOpen,
       activeMatch,
@@ -294,6 +305,8 @@ export function AtlasProvider({ children }) {
       theme,
       toggleTheme,
       showCityLabels,
+      latencyHub,
+      selectLatencyHub,
       briefModalOpen,
       activeMatch,
       matchRailOpen,

@@ -4,6 +4,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url';
 import { Layers, X } from 'lucide-react';
 import { useAtlas } from '../state/AtlasContext';
 import { BUCKET_META, formatMw, formatRate, getBucketMeta } from '../utils/formatters';
+import { LATENCY_RINGS, buildLatencyRings, buildPrecisionRing, latencyNote } from '../utils/geo';
 
 if (typeof maplibregl.setWorkerUrl === 'function') {
   maplibregl.setWorkerUrl(workerUrl);
@@ -43,6 +44,7 @@ const MAP_PALETTES = {
     pinSelectedStroke: '#0F172A',
     arcColor: '#B48A3E',
     ringColor: '#B48A3E',
+    latencyInk: '#334155',
     rankLabelText: '#0F172A',
     rankLabelHalo: '#FFFFFF',
     esdsColor: '#16A34A',
@@ -75,6 +77,7 @@ const MAP_PALETTES = {
     pinSelectedStroke: '#F5F2EB',
     arcColor: '#D6B472',
     ringColor: '#D6B472',
+    latencyInk: '#E7E1D6',
     rankLabelText: '#F5F2EB',
     rankLabelHalo: '#0B0A0A',
     esdsColor: '#10B981',
@@ -119,7 +122,12 @@ const ENGLISH_TEXT_EXPR = [
   ['get', 'name'],
 ];
 
+const latencyLineId = (ms) => `latency-line-${ms}`;
+
 const OUR_LAYER_IDS = new Set([
+  'latency-fill',
+  ...LATENCY_RINGS.map((r) => latencyLineId(r.ms)),
+  'latency-labels',
   'split-arc-glow',
   'split-arc-line',
   'precision-ring-fill',
@@ -329,51 +337,6 @@ function applyCartography(map, theme = 'light', showCityLabels = false) {
   }
 }
 
-/** 64-vertex geodesic uncertainty ring polygon (WGS84 approx sphere). */
-function buildPrecisionRingGeoJSON(facilityProps) {
-  const empty = { type: 'FeatureCollection', features: [] };
-  if (!facilityProps) return empty;
-  const prec = String(facilityProps.coord_precision || '');
-  let radiusKm = 0;
-  if (prec === 'amcompute_region_centroid') radiusKm = 120;
-  else if (prec === 'capital_country_level') radiusKm = 45;
-  else return empty;
-
-  const lat = Number(facilityProps.lat);
-  const lng = Number(facilityProps.lng);
-  if (Number.isNaN(lat) || Number.isNaN(lng)) return empty;
-
-  const earthR = 6371.0088;
-  const angDist = radiusKm / earthR;
-  const lat1 = (lat * Math.PI) / 180;
-  const lng1 = (lng * Math.PI) / 180;
-  const steps = 64;
-  const ring = [];
-  for (let i = 0; i <= steps; i++) {
-    const bearing = (i / steps) * 2 * Math.PI;
-    const lat2 = Math.asin(
-      Math.sin(lat1) * Math.cos(angDist) + Math.cos(lat1) * Math.sin(angDist) * Math.cos(bearing)
-    );
-    const lng2 =
-      lng1 +
-      Math.atan2(
-        Math.sin(bearing) * Math.sin(angDist) * Math.cos(lat1),
-        Math.cos(angDist) - Math.sin(lat1) * Math.sin(lat2)
-      );
-    ring.push([(lng2 * 180) / Math.PI, (lat2 * 180) / Math.PI]);
-  }
-  return {
-    type: 'FeatureCollection',
-    features: [
-      {
-        type: 'Feature',
-        geometry: { type: 'Polygon', coordinates: [ring] },
-        properties: { coord_precision: prec, radius_km: radiusKm },
-      },
-    ],
-  };
-}
-
 function buildCurvedArcGeoJSON(splitPlan) {
   if (!splitPlan?.arc_geojson?.geometry?.coordinates) {
     return { type: 'FeatureCollection', features: [] };
@@ -408,8 +371,59 @@ function buildCurvedArcGeoJSON(splitPlan) {
   };
 }
 
-function ensureOverlayLayers(map, theme, facData, arcData, ringData) {
+function ensureOverlayLayers(map, theme, facData, arcData, ringData, latencyData) {
   const pal = MAP_PALETTES[theme] || MAP_PALETTES.light;
+
+  // Latency rings go in first, so every pin and arc is drawn above them
+  if (!map.getSource('latency-rings')) {
+    map.addSource('latency-rings', { type: 'geojson', data: latencyData });
+  } else {
+    map.getSource('latency-rings').setData(latencyData);
+  }
+  if (!map.getLayer('latency-fill')) {
+    map.addLayer({
+      id: 'latency-fill',
+      type: 'fill',
+      source: 'latency-rings',
+      filter: ['==', ['get', 'part'], 'fill'],
+      // No antialiasing: it would outline the band's edge at the map's top and ±180°
+      paint: { 'fill-color': pal.latencyInk, 'fill-opacity': 0.045, 'fill-antialias': false },
+    });
+  }
+  LATENCY_RINGS.forEach(({ ms, dash }) => {
+    if (map.getLayer(latencyLineId(ms))) return;
+    map.addLayer({
+      id: latencyLineId(ms),
+      type: 'line',
+      source: 'latency-rings',
+      filter: ['all', ['==', ['get', 'part'], 'edge'], ['==', ['get', 'ms'], ms]],
+      paint: {
+        'line-color': pal.latencyInk,
+        'line-width': 1.5,
+        'line-opacity': 0.75,
+        ...(dash && { 'line-dasharray': dash }),
+      },
+    });
+  });
+  if (!map.getLayer('latency-labels')) {
+    map.addLayer({
+      id: 'latency-labels',
+      type: 'symbol',
+      source: 'latency-rings',
+      filter: ['==', ['get', 'part'], 'label'],
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-size': 11,
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: {
+        'text-color': pal.latencyInk,
+        'text-halo-color': pal.labelHalo,
+        'text-halo-width': 2.5,
+      },
+    });
+  }
 
   if (!map.getSource('precision-ring')) {
     map.addSource('precision-ring', { type: 'geojson', data: ringData });
@@ -595,6 +609,7 @@ export default function WarRoomMap() {
     flyTarget,
     theme,
     showCityLabels,
+    latencyHub,
   } = useAtlas();
 
   if (initialThemeRef.current === null) initialThemeRef.current = theme;
@@ -637,13 +652,16 @@ export default function WarRoomMap() {
     const hit = (mapData?.features || []).find(
       (f) => f.properties?.facility_id === selectedFacilityId
     );
-    return buildPrecisionRingGeoJSON(hit?.properties);
+    return buildPrecisionRing(hit?.properties);
   }, [selectedFacilityId, mapData]);
+
+  const latencyGeoJSON = useMemo(() => buildLatencyRings(latencyHub), [latencyHub]);
 
   const latestRef = useRef({
     enrichedGeoJSON,
     arcGeoJSON,
     precisionRingGeoJSON,
+    latencyGeoJSON,
     theme,
     showCityLabels,
   });
@@ -651,6 +669,7 @@ export default function WarRoomMap() {
     enrichedGeoJSON,
     arcGeoJSON,
     precisionRingGeoJSON,
+    latencyGeoJSON,
     theme,
     showCityLabels,
   };
@@ -688,10 +707,16 @@ export default function WarRoomMap() {
 
     const handleStyleLoad = () => {
       styleReadyRef.current = true;
-      const { enrichedGeoJSON: fac, arcGeoJSON: arc, precisionRingGeoJSON: ring, theme: t, showCityLabels: sc } =
-        latestRef.current;
+      const {
+        enrichedGeoJSON: fac,
+        arcGeoJSON: arc,
+        precisionRingGeoJSON: ring,
+        latencyGeoJSON: latency,
+        theme: t,
+        showCityLabels: sc,
+      } = latestRef.current;
       applyCartography(map, t, sc);
-      ensureOverlayLayers(map, t, fac, arc, ring);
+      ensureOverlayLayers(map, t, fac, arc, ring, latency);
       setMapReady(true);
     };
 
@@ -754,9 +779,11 @@ export default function WarRoomMap() {
         map.getCanvas().style.cursor = 'pointer';
         const seen = new Set();
         hits.forEach((h) => h.properties?.facility_id && seen.add(h.properties.facility_id));
+        // The tooltip is at most 260 px wide and about 70 px tall; keep all of it on the map
+        const { clientWidth, clientHeight } = map.getContainer();
         setHoverTip({
-          x: e.point.x + 14,
-          y: e.point.y - 12,
+          x: Math.max(4, Math.min(e.point.x + 14, clientWidth - 268)),
+          y: Math.max(4, Math.min(e.point.y - 12, clientHeight - 78)),
           props: hits[0].properties,
           hitCount: seen.size,
         });
@@ -814,6 +841,14 @@ export default function WarRoomMap() {
     if (src) src.setData(precisionRingGeoJSON);
   }, [precisionRingGeoJSON, mapReady]);
 
+  // Sync latency rings
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const src = map.getSource('latency-rings');
+    if (src) src.setData(latencyGeoJSON);
+  }, [latencyGeoJSON, mapReady]);
+
   // Sync Hybrid Split Arc & fit bounds
   useEffect(() => {
     const map = mapRef.current;
@@ -854,6 +889,7 @@ export default function WarRoomMap() {
     });
   }, [flyTarget, mapReady]);
 
+  const hoverLatency = latencyNote(latencyHub, hoverTip?.props);
   const bgFallback = theme === 'light' ? '#D4DCE6' : '#0B0A0A';
 
   return (
@@ -896,6 +932,7 @@ export default function WarRoomMap() {
               </div>
             </>
           )}
+          {hoverLatency && <div className="text-[10px] text-ivory">{hoverLatency}</div>}
         </div>
       )}
 

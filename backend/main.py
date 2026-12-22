@@ -17,6 +17,7 @@ from backend.routers import (
     deal_routes,
     map_routes,
     match_routes,
+    ops_routes,
     partner_routes,
     sovereignty_routes,
 )
@@ -61,6 +62,7 @@ app.include_router(match_routes.compare_router)
 app.include_router(sovereignty_routes.router)
 app.include_router(deal_routes.router)
 app.include_router(partner_routes.router)
+app.include_router(ops_routes.router)
 app.include_router(analytics_routes.router)
 
 
@@ -89,6 +91,7 @@ def health_check() -> dict[str, Any]:
             "pilot_benchmarks",
             "partner_submissions",
             "live_facility_overlays",
+            "freshness_audit_logs",
         ):
             state_counts[table] = int(conn.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0])
 

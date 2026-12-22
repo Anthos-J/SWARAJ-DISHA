@@ -222,6 +222,20 @@ def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_lfo_provider ON live_facility_overlays(provider_id);
 
+            CREATE TABLE IF NOT EXISTS freshness_audit_logs (
+                audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                url TEXT NOT NULL,
+                host TEXT NOT NULL,
+                entity_type TEXT NOT NULL,
+                entity_id TEXT NOT NULL,
+                result TEXT NOT NULL,
+                http_code INTEGER,
+                latency_ms INTEGER NOT NULL,
+                checked_at TEXT NOT NULL,
+                error_class TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_fal_url ON freshness_audit_logs(url);
+
             CREATE TABLE IF NOT EXISTS id_counters (
                 name TEXT PRIMARY KEY,
                 last_value INTEGER NOT NULL
