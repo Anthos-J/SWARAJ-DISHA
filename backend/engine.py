@@ -527,7 +527,7 @@ def _passes_hard_filter(
     return True
 
 
-def _is_operational_or_active(facility: dict[str, Any]) -> bool:
+def is_operational_or_active(facility: dict[str, Any]) -> bool:
     """True if facility is energized (>0 MW) OR operational/active without 0 MW flag."""
     emw = facility.get("energized_mw")
     status = str(facility.get("status") or "").lower()
@@ -934,7 +934,7 @@ def _detect_split_plan(
             continue
         if local_country and str(f.get("country") or "") == local_country:
             continue
-        if not _is_operational_or_active(f):
+        if not is_operational_or_active(f):
             continue
         off, _ = _pick_best_clean_offering(
             str(f["provider_id"]), target_sku, offerings_by_provider

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
@@ -11,6 +11,8 @@ from backend.config import get_fx_rate
 WorkloadType = Literal["pre_training", "fine_tuning", "inference", "hybrid_train_infer"]
 PrecisionType = Literal["fp16", "bf16", "fp8"]
 OwnershipMode = Literal["rent_cloud", "build_own", "either"]
+SectorType = Literal["general", "bfsi", "government"]
+SovereigntyBand = Literal["Pass", "Conditional", "Gap"]
 DispatchStatus = Literal["pending", "quoted", "shortlisted"]
 
 
@@ -257,6 +259,10 @@ class RFQCreateRequest(BaseModel):
         max_length=4000,
         validation_alias=AliasChoices("internal_notes", "notes"),
     )
+    # Added to the checklist every supplier sees; the scorecard writes them without names
+    sovereignty_questions: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field(
+        default_factory=list, max_length=30
+    )
     # Set after a user has seen the warning that supplier notes name the client
     acknowledge_name_warning: bool = False
 
@@ -439,6 +445,90 @@ class BOQExportRequest(ShortlistEvaluationRequest):
     brokerage_items: Optional[list[BrokerageVendorItem]] = None
     # False keeps the ESDS client rate on the client sheets but leaves out the margin sheet
     include_internal_sheet: bool = True
+    # Internal switch (decision D2): client files otherwise say "Partner A". ESDS is always named.
+    reveal_partner_names: bool = False
+
+
+class ProposalPDFRequest(ShortlistEvaluationRequest):
+    anonymized_code: Optional[str] = Field(default=None, max_length=120)
+    # Left empty, both are read from the brief
+    target_residency: Optional[str] = Field(default=None, max_length=100)
+    sector: Optional[SectorType] = None
+    include_esds_wrapper: bool = False
+    include_internal_margin: bool = False
+    reveal_partner_names: bool = False
+
+
+class SovereigntyScorecardRequest(BaseModel):
+    facility_ids: list[str] = Field(..., min_length=1, max_length=5)
+    target_residency: str = Field(default="India", max_length=100)
+    sector: SectorType = "general"
+    include_esds_wrapper: bool = False
+    # Both legs of the match's split plan, scored beside the shortlist
+    split_training_facility_id: Optional[str] = None
+    split_inference_facility_id: Optional[str] = None
+
+
+class ScorecardEvidence(BaseModel):
+    text: str
+    source: str
+    url: Optional[str] = None
+
+
+class PillarScore(BaseModel):
+    key: str
+    label: str
+    weight_pct: int
+    score: float
+    band: SovereigntyBand
+    evidence: list[ScorecardEvidence]
+    gaps: list[str]
+    rfq_questions: list[str]
+    citation_ids: list[str]
+
+
+class SiteScorecard(BaseModel):
+    facility_id: str
+    provider_id: str
+    provider_name: str
+    site_name: str
+    supply_bucket: str
+    country: str
+    is_esds_native: bool
+    overall_score: float
+    overall_band: SovereigntyBand
+    overall_without_wrapper: float
+    overall_with_wrapper: float
+    band_without_wrapper: SovereigntyBand
+    band_with_wrapper: SovereigntyBand
+    pillars: list[PillarScore]
+    notes: list[str] = Field(default_factory=list)
+
+
+class SplitScorecard(BaseModel):
+    label: str
+    training: SiteScorecard
+    inference: SiteScorecard
+
+
+class RegulatoryCitation(BaseModel):
+    id: str
+    title: str
+    claim: str
+    source_url: str
+    date_checked: str
+    approver: Optional[str] = None
+
+
+class SovereigntyScorecardResponse(BaseModel):
+    target_residency: str
+    sector: SectorType
+    include_esds_wrapper: bool
+    sites: list[SiteScorecard]
+    split_plan: Optional[SplitScorecard] = None
+    rfq_checklist: list[str]
+    citations: list[RegulatoryCitation]
+    disclaimer: str
 
 
 class CompareEvaluateRequest(ShortlistEvaluationRequest):

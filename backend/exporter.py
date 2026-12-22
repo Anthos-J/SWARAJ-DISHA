@@ -11,6 +11,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from backend.client_labels import PartnerLabels
 from backend.engine import (
     HOURS_PER_MONTH,
     ShortlistEvaluation,
@@ -133,6 +134,9 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
     enriched: list[FacilityMatch] = [
         to_client_view(m, sizing, spec, req.brokerage_scenario) for m in evaluation.matches
     ]
+    # A workbook that carries the margin sheet is an internal file, so it names partners
+    internal_file = req.brokerage_scenario is not None and req.include_internal_sheet
+    labels = PartnerLabels(enriched, reveal=req.reveal_partner_names or internal_file)
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     client_label = req.anonymized_code or ("CONFIDENTIAL CLIENT" if req.is_confidential else req.client_name)
 
@@ -169,9 +173,9 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
     for rank, m in enumerate(enriched, start=1):
         row_vals = [
             m.rank,
-            m.facility_id,
-            m.provider_name,
-            m.site_name,
+            labels.facility_id(m),
+            labels.provider(m),
+            labels.site(m),
             m.supply_bucket,
             m.country,
             m.coord_precision,
@@ -183,7 +187,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             m.sub_scores.compliance,
             m.sub_scores.trust,
             m.fit_score,
-            " | ".join(m.risks) if m.risks else "None flagged",
+            labels.clean(" | ".join(m.risks), m) if m.risks else "None flagged",
         ]
         fill = ZEBRA_FILL if rank % 2 == 0 else WHITE_FILL
         cur_row = r_idx + rank
@@ -222,7 +226,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
         p: PricingOption = m.pricing
         t = m.tco
         vals = [
-            f"{m.provider_name} — {m.site_name}",
+            f"{labels.provider(m)} — {labels.site(m)}",
             PRICING_STATUS_LABELS.get(p.pricing_status, "Enterprise Quote"),
             p.commitment_tier or "RFQ",
             p.usd_per_gpu_hour if p.usd_per_gpu_hour is not None else "Enterprise Quote",
@@ -295,7 +299,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
     _auto_fit_columns(ws3, min_w=18, max_w=72)
 
     # ── Optional Sheet 4: ESDS Brokerage Margin (INTERNAL ONLY — omitted for client files) ──
-    if req.brokerage_scenario is not None and req.include_internal_sheet:
+    if internal_file:
         scen = req.brokerage_scenario
         ws4 = wb.create_sheet("ESDS Brokerage Margin")
         s4_cols = 5

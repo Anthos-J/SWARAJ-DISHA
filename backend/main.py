@@ -12,7 +12,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend import db  # first: loads .env before any other backend module
 from backend.db import ATLAS_DB_PATH, get_atlas_conn, get_state_conn, init_state_db
 from backend.pricing_ml import get_pricing_evaluator
-from backend.routers import analytics_routes, deal_routes, map_routes, match_routes, partner_routes
+from backend.routers import (
+    analytics_routes,
+    deal_routes,
+    map_routes,
+    match_routes,
+    partner_routes,
+    sovereignty_routes,
+)
 
 
 @asynccontextmanager
@@ -51,6 +58,7 @@ app.add_middleware(
 app.include_router(map_routes.router)
 app.include_router(match_routes.router)
 app.include_router(match_routes.compare_router)
+app.include_router(sovereignty_routes.router)
 app.include_router(deal_routes.router)
 app.include_router(partner_routes.router)
 app.include_router(analytics_routes.router)

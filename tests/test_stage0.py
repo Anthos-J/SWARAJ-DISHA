@@ -145,7 +145,8 @@ def by_id(result: dict[str, Any], fid: str) -> dict[str, Any]:
 
 
 def export(client: TestClient, payload: dict[str, Any]) -> Any:
-    resp = client.post("/api/export/boq", json=payload)
+    # These tests look rows up by site name, which client files hide by default (decision D2)
+    resp = client.post("/api/export/boq", json={"reveal_partner_names": True, **payload})
     assert resp.status_code == 200, resp.text
     return load_workbook(io.BytesIO(resp.content))
 

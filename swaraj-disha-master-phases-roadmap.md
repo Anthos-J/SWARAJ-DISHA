@@ -4,8 +4,8 @@
 **Organization:** ESDS Software Solution (ESDS)\
 **Repository:** `Anthos-J/SWARAJ-DISHA` (`main`)\
 **Last audited:** 2026-12-23, against commit `736d961`\
-**Current status:** Phases 1, 2A and 2B are **built**. Stage 0 repairs are **done** (2026-12-23).\
-**Next step:** 2C → 2D → Hardening & demo → Phase 3.
+**Current status:** Phases 1, 2A and 2B are **built**. Stage 0 repairs and Phase 2C are **done** (2026-12-23).\
+**Next step:** 2D → Hardening & demo → Phase 3.
 
 **How to use this file:** work top to bottom. Every task has an ID, the files it touches, and a "Done when" test. Do not start a stage until the previous stage's exit gate passes. Tick the box when the task is merged.
 
@@ -40,8 +40,8 @@ There is no login today, so these limits are only enforced by what each response
 | **Phase 2A** | Brokerage margin simulator, fair-market quote ML | ✅ Built — repaired in Stage 0 |
 | **Phase 2B** | Partner claim portal, live overlays, Partner Ops queue | ✅ Built — repaired in Stage 0 |
 | **Stage 0** | Baseline repair (15 findings) | ✅ Done 2026-12-23 |
-| **Phase 2C** | Sovereignty scorecard, executive proposal PDF | ⏳ **NEXT** |
-| **Phase 2D** | Latency rings, freshness watcher | ⏳ After 2C |
+| **Phase 2C** | Sovereignty scorecard, executive proposal PDF | ✅ Done 2026-12-23 |
+| **Phase 2D** | Latency rings, freshness watcher | ⏳ **NEXT** |
 | **Phase 2E** | Hardening, branding, docs, demo script | ⏳ After 2D |
 | **Phase 3** | Identity, deployment, pipelines, billing, telemetry | 🔮 Post-demo |
 
@@ -243,24 +243,24 @@ Choices made while building:
 
 ### 2C.1 Reference data
 
-- [ ] **2C.1a Regulatory register** — new `backend/reference/regulations.json`. Each entry: ID, jurisdiction, short claim, official source URL, date checked, approver (D5). The scorecard and PDF may only cite entries from this file.
+- [x] **2C.1a Regulatory register** — new `backend/reference/regulations.json`. Each entry: ID, jurisdiction, short claim, official source URL, date checked, approver (D5). The scorecard and PDF may only cite entries from this file.
 
 | Claim to register | What the audit found |
 | :--- | :--- |
 | DPDP Rules 2025: notified Nov 2025, substantive duties from May 2027 | Supported. Sources disagree by a day (12 or 13 May 2027), so print "May 2027". |
-| Up to ₹250 crore for failing to take reasonable security safeguards (s. 8(5)) | Supported by secondary sources. |
-| DPDP s. 16(2) preserves stricter sector rules | **Not confirmed in this audit.** Check the Act's text first. |
+| Up to ₹250 crore for failing to take reasonable security safeguards (s. 8(5)) | Supported by the Act's text, read through a search index because the site refused direct access. |
+| DPDP s. 16(2) preserves stricter sector rules | Supported by the Act's text, read the same way. |
 | RBI 2018: payment system data stored only in India; if processed abroad, deleted there within one business day or 24 hours, whichever is earlier | Supported by the RBI FAQ. Applies to payment data, not all bank data. |
-| RBI IT Outsourcing Directions 2023 cover cloud and data-centre services | Supported. Audit-access wording still to be read. |
+| RBI IT Outsourcing Directions 2023 cover cloud and data-centre services | Appears superseded for commercial banks by the RBI outsourcing directions of 28 Nov 2025, read in summary only. The 2023 entry is kept but never cited. |
 
-- [ ] **2C.1b Operator jurisdiction register** — new `backend/reference/operator_jurisdictions.json`: legal entity, parent country, source URL, date checked. Start with operators of the 26 matchable India sites, then the split-plan training candidates. Anything missing shows "Undisclosed — confirm via RFQ".
-- [ ] **2C.1c Tag dictionary** — map each compliance tag to *certified/empanelled claim*, *aligned*, *residency*, *listing* or *geography*. `Country_United_States`, `NSE_BSE_Listed` and `Enterprise_OEM_Ecosystem` earn no regulatory points. Match whole tags, not substrings.
+- [x] **2C.1b Operator jurisdiction register** — new `backend/reference/operator_jurisdictions.json`: legal entity, parent country, source URL, date checked. Start with operators of the 26 matchable India sites, then the split-plan training candidates. Anything missing shows "Undisclosed — confirm via RFQ".
+- [x] **2C.1c Tag dictionary** — map each compliance tag to *certified/empanelled claim*, *aligned*, *residency*, *listing* or *geography*. `Country_United_States`, `NSE_BSE_Listed` and `Enterprise_OEM_Ecosystem` earn no regulatory points. Match whole tags, not substrings.
 
 ### 2C.2 Scorecard engine — new `backend/sovereignty.py`
 
-- [ ] **Endpoint** `POST /api/sovereignty/scorecard`: `facility_ids` (1–5), `target_residency` (default `India`), `sector` (`general` / `bfsi` / `government`), `include_esds_wrapper` (default `false`).
-- [ ] Read sites only through `load_merged_facilities()`. Reject captive-intel sites with `400`.
-- [ ] Bands: **Pass** ≥ 80, **Conditional** 55–79, **Gap** < 55. These scoring values are a proposal to tune once against real sites, then freeze in tests:
+- [x] **Endpoint** `POST /api/sovereignty/scorecard`: `facility_ids` (1–5), `target_residency` (default `India`), `sector` (`general` / `bfsi` / `government`), `include_esds_wrapper` (default `false`).
+- [x] Read sites only through `load_merged_facilities()`. Reject captive-intel sites with `400`.
+- [x] Bands: **Pass** ≥ 80, **Conditional** 55–79, **Gap** < 55. These scoring values are a proposal to tune once against real sites, then freeze in tests:
 
 | Pillar | Weight | Scoring |
 | :--- | :--- | :--- |
@@ -271,8 +271,8 @@ Choices made while building:
 | 5. INR billing & FX | 10% | ESDS 95; INR-listed prices 85; undisclosed 55; foreign-currency only 40. Wrapper lifts to 80. |
 | 6. Operations, power & SLA | 15% | Operational 80; MW unknown caps at 80; under construction or 0 MW caps at 40; `esds_native` managed ops and approved overlay each add 5. |
 
-- [ ] **Overall cap:** if residency is a Gap, the overall verdict cannot be Pass, whatever the total. Weights alone would allow a foreign site to reach 80.
-- [ ] **Required tags by target** (case-insensitive whole tags):
+- [x] **Overall cap:** if residency is a Gap, the overall verdict cannot be Pass, whatever the total. Weights alone would allow a foreign site to reach 80.
+- [x] **Required tags by target** (case-insensitive whole tags):
 
 | Target | General | BFSI | Government |
 | :--- | :--- | :--- | :--- |
@@ -281,36 +281,57 @@ Choices made while building:
 | UAE / Saudi Arabia | `UAE_IAS` / `Saudi_NCA` | same | same |
 | Other | No tag set defined: score 60 and list RFQ questions | same | same |
 
-- [ ] The wrapper never changes residency, tags or power. Show the score with and without it.
-- [ ] Each pillar returns score, band, evidence (with source field), gaps and RFQ questions. Partner-supplied `compliance_notes` are labelled "Partner-stated, not independently verified" and count as "aligned" at most.
-- [ ] If the match has a split plan, score both legs and show the D4 label.
-- [ ] *Expected results:* ESDS Nashik passes for BFSI India. ESDS Mohali and Noida show an RBI gap, because their data has no RBI tag. Ghaziabad and Kolkata show an operations Gap and "aligned" MeitY. ESDS Sydney is a residency Gap for India.
+- [x] The wrapper never changes residency, tags or power. Show the score with and without it.
+- [x] Each pillar returns score, band, evidence (with source field), gaps and RFQ questions. Partner-supplied `compliance_notes` are labelled "Partner-stated, not independently verified" and count as "aligned" at most.
+- [x] If the match has a split plan, score both legs and show the D4 label.
+- [x] *Expected results:* ESDS Nashik passes for BFSI India. ESDS Mohali and Noida show an RBI gap, because their data has no RBI tag. Ghaziabad and Kolkata show an operations Gap and "aligned" MeitY. ESDS Sydney is a residency Gap for India.
 
 ### 2C.3 Scorecard UI — new `SovereigntyScorecard.jsx`, used in `ComparisonTCO.jsx`
 
-- [ ] Residency and sector selectors, prefilled from the brief; wrapper toggle; one column per site; bars with text labels as well as colour; expandable evidence; combined RFQ checklist.
-- [ ] "Add to RFQ" puts the checklist into the next blind RFQ.
-- [ ] Loading, empty and error states, in Light and Dark.
+- [x] Residency and sector selectors, prefilled from the brief; wrapper toggle; one column per site; bars with text labels as well as colour; expandable evidence; combined RFQ checklist.
+- [x] "Add to RFQ" puts the checklist into the next blind RFQ.
+- [x] Loading, empty and error states, in Light and Dark.
 
 ### 2C.4 Proposal PDF — new `backend/pdf_exporter.py`
 
-- [ ] Add `reportlab>=4.2.0,<5.0.0` (resolves to 4.5.1 today). Do not use `weasyprint`.
-- [ ] **Bundle a font.** The built-in PDF fonts cannot print `₹`; the audit got a black box. Embed an open-licence TTF such as Noto Sans, with its licence file, in `backend/assets/fonts/`.
-- [ ] **Endpoint** `POST /api/export/proposal-pdf`, with `include_internal_margin` (default `false`) and `reveal_partner_names` (default `false`, D2).
-- [ ] **Page 1:** SWARAJ DISHA cover, client label or anonymous code, date, hardware BoM, headline recommendation, split-plan callout.
-- [ ] **Page 2:** shortlist comparison, sovereignty matrix, RFQ checklist.
-- [ ] **Page 3:** rent vs. build table and vector bar chart, with every assumption listed (730 hours/month, 1.45 power overhead, 1.60 build multiplier, $150/kW/month, FX rate).
-- [ ] **Page 4, only when requested:** margin page stamped `CONFIDENTIAL — ESDS INTERNAL PRESALES ONLY`, with an `INTERNAL` filename.
-- [ ] Running footer on every page: Page X of Y, attribution, "Indicative — not legal advice or a binding offer".
-- [ ] Long names wrap, five sites fit, missing prices read "Enterprise Quote", and unpriced sites are left out of the chart rather than drawn as $0.
-- [ ] Frontend: `Export Executive Proposal (.pdf)` beside the Excel button. The internal version appears only on the Brokerage Desk.
+- [x] Add `reportlab>=4.2.0,<5.0.0` (resolves to 4.5.1 today). Do not use `weasyprint`.
+- [x] **Bundle a font.** The built-in PDF fonts cannot print `₹`; the audit got a black box. Embed an open-licence TTF such as Noto Sans, with its licence file, in `backend/assets/fonts/`.
+- [x] **Endpoint** `POST /api/export/proposal-pdf`, with `include_internal_margin` (default `false`) and `reveal_partner_names` (default `false`, D2).
+- [x] **Page 1:** SWARAJ DISHA cover, client label or anonymous code, date, hardware BoM, headline recommendation, split-plan callout.
+- [x] **Page 2:** shortlist comparison, sovereignty matrix, RFQ checklist.
+- [x] **Page 3:** rent vs. build table and vector bar chart, with every assumption listed (730 hours/month, 1.45 power overhead, 1.60 build multiplier, $150/kW/month, FX rate).
+- [x] **Page 4, only when requested:** margin page stamped `CONFIDENTIAL — ESDS INTERNAL PRESALES ONLY`, with an `INTERNAL` filename.
+- [x] Running footer on every page: Page X of Y, attribution, "Indicative — not legal advice or a binding offer".
+- [x] Long names wrap, five sites fit, missing prices read "Enterprise Quote", and unpriced sites are left out of the chart rather than drawn as $0.
+- [x] Frontend: `Export Executive Proposal (.pdf)` beside the Excel button. The internal version appears only on the Brokerage Desk.
 
 ### 2C.5 Tests — `tests/test_phase2c.py`
 
-- [ ] Weights sum to 100; band edges at 54/55/79/80; residency cap; wrapper never lowers a score; expected results above; partner text never counts as certified; bad and captive IDs rejected.
-- [ ] Client PDF: 3 pages for each preset; no margin, spread, wholesale or partner-name text (read with `pypdf`, metadata included); `₹` extracts correctly; footer on each page. Internal PDF: one extra page with the stamp.
+- [x] Weights sum to 100; band edges at 54/55/79/80; residency cap; wrapper never lowers a score; expected results above; partner text never counts as certified; bad and captive IDs rejected.
+- [x] Client PDF: 3 pages for each preset; no margin, spread, wholesale or partner-name text (read with `pypdf`, metadata included); `₹` extracts correctly; footer on each page. Internal PDF: one extra page with the stamp.
 
 **Exit gate:** tests pass; PDFs for all 3 presets rendered and checked by eye; PDF, Excel and screen totals match.
+
+### Result (2026-12-23)
+
+| Check | Result |
+| :--- | :--- |
+| Backend tests | 120 of 120 pass (84 earlier + 36 new in `tests/test_phase2c.py`) |
+| Frontend build | Passes |
+| Data hashes | Unchanged |
+| PDFs | 3 presets rendered and checked by eye: 3 client pages, or 4 with the margin page |
+| Browser | All 3 presets; Light and Dark; scorecard, both exports, "Add to RFQ"; phone width |
+| Still open | D5: no one at ESDS has approved the regulatory wording, so every entry shows "awaiting approval" |
+
+Choices made while building:
+
+- An operations Gap also blocks an overall Pass. Without this, Ghaziabad and Kolkata passed with no live power.
+- Hardware makers score 60 for residency, because they are not a hosting site.
+- ESDS's 95 for control, and the wrapper's lift, apply only when data must stay in India.
+- A joint venture scores 60 for control, the same as an undisclosed owner.
+- D2 now covers the client Excel too: partner names, sites and IDs are hidden unless the Brokerage Desk switch is on.
+- DejaVu Sans is bundled instead of Noto Sans. It prints `₹` but not Devanagari; those letters print as "?".
+- The cost chart is left out when only one option has a price.
 
 ---
 
@@ -430,4 +451,4 @@ Starts only after the demo and a go decision. **3A and 3B come first:** nothing 
 ### Sources for regulatory notes
 
 - [PIB: DPDP Rules 2025](https://pib.gov.in/PressReleasePage.aspx?PRID=2190655) · [PIB explainer (PDF)](https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf) · [DPDP Act Schedule (secondary copy)](https://dpdpa.com/theschedule.html)
-- [RBI FAQ: Storage of Payment System Data](https://www.rbi.org.in/Scripts/FAQDisplay.aspx?Id=130) · [RBI IT Outsourcing Directions 2023](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12486)
+- [RBI FAQ: Storage of Payment System Data](https://www.rbi.org.in/Scripts/FAQDisplay.aspx?Id=130) · [RBI Commercial Banks – Managing Risks in Outsourcing Directions, 2025](https://www.rbi.org.in/scripts/BS_ViewMasDirections.aspx?id=13139) · [RBI IT Outsourcing Directions 2023 (superseded for commercial banks)](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12486)

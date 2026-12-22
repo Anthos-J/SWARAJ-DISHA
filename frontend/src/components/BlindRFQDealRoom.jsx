@@ -15,7 +15,7 @@ import { api } from '../api/client';
 import { useAtlas } from '../state/AtlasContext';
 import { formatInterconnect, formatRate } from '../utils/formatters';
 
-export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFabric }) {
+export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFabric, extraQuestions, onClearQuestions }) {
   const { activeRfqId, setActiveRfqId, activeMatch, setBrokerageSeedRate, showToast } = useAtlas();
   const [rfqList, setRfqList] = useState([]);
   const [rfqDetail, setRfqDetail] = useState(null);
@@ -91,11 +91,13 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
         ownership_mode: briefFields.ownership_mode,
         requires_high_speed_fabric: requiresFabric,
         supplier_notes: supplierNotes.trim() || null,
+        sovereignty_questions: extraQuestions,
         internal_notes: internalNotes.trim() || null,
         acknowledge_name_warning: acknowledgeNameWarning,
       });
       setSupplierNotes('');
       setInternalNotes('');
+      onClearQuestions();
       setActiveRfqId(created.rfq_id);
       setRfqDetail(created);
       await refreshList();
@@ -210,6 +212,17 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
           />
         </label>
       </div>
+      {extraQuestions.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-elevated/70 px-3 py-2 text-xs text-ivory">
+          <span>{extraQuestions.length} sovereignty questions will be sent with the next RFQ.</span>
+          <button
+            onClick={onClearQuestions}
+            className="rounded border border-hairline px-2 py-0.5 font-medium text-muted hover:text-ivory"
+          >
+            Remove
+          </button>
+        </div>
+      )}
       {nameWarning && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
           <span>{nameWarning}</span>

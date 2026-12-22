@@ -1,0 +1,118 @@
+{
+  "note": "The scorecard and proposal PDF may cite only entries in this file. approver stays null until a named person at ESDS approves the wording (decision D5).",
+  "entries": [
+    {
+      "id": "IN-DPDP-RULES-2025",
+      "jurisdiction": "India",
+      "sectors": [
+        "general",
+        "bfsi",
+        "government"
+      ],
+      "pillars": [
+        "regulatory_alignment"
+      ],
+      "status": "in_force",
+      "title": "DPDP Rules, 2025",
+      "claim": "India's DPDP Rules were notified in November 2025, with the main duties applying from May 2027.",
+      "source_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2190655",
+      "date_checked": "2026-12-23",
+      "verification": "official_text_via_search",
+      "review_note": "Sources differ by a day on the May 2027 date, so only the month is stated.",
+      "approver": null
+    },
+    {
+      "id": "IN-DPDP-S8-5",
+      "jurisdiction": "India",
+      "sectors": [
+        "general",
+        "bfsi",
+        "government"
+      ],
+      "pillars": [
+        "auditability"
+      ],
+      "status": "in_force",
+      "title": "DPDP Act, 2023: section 8(5) and Schedule",
+      "claim": "Failing to take reasonable security safeguards against a personal data breach can be penalised by up to ₹250 crore.",
+      "source_url": "https://www.indiacode.nic.in/bitstream/123456789/22037/1/a2023-22.pdf",
+      "date_checked": "2026-12-23",
+      "verification": "official_text_via_search",
+      "review_note": "Read through a search index of the official PDF; the site refused a direct automated read.",
+      "approver": null
+    },
+    {
+      "id": "IN-DPDP-S16-2",
+      "jurisdiction": "India",
+      "sectors": [
+        "general",
+        "bfsi",
+        "government"
+      ],
+      "pillars": [
+        "data_residency"
+      ],
+      "status": "in_force",
+      "title": "DPDP Act, 2023: section 16(2)",
+      "claim": "The DPDP Act's rule on transfers abroad does not override other Indian laws that protect or restrict such transfers more strictly.",
+      "source_url": "https://www.indiacode.nic.in/bitstream/123456789/22037/1/a2023-22.pdf",
+      "date_checked": "2026-12-23",
+      "verification": "official_text_via_search",
+      "review_note": "Read through a search index of the official PDF; the site refused a direct automated read.",
+      "approver": null
+    },
+    {
+      "id": "IN-RBI-PAYMENT-2018",
+      "jurisdiction": "India",
+      "sectors": [
+        "bfsi"
+      ],
+      "pillars": [
+        "data_residency"
+      ],
+      "status": "in_force",
+      "title": "RBI: Storage of Payment System Data (April 2018)",
+      "claim": "Payment system data must be stored only in India. If it is processed abroad, it must be deleted there within one business day or 24 hours, whichever is earlier. This covers payment data, not all bank data.",
+      "source_url": "https://www.rbi.org.in/Scripts/FAQDisplay.aspx?Id=130",
+      "date_checked": "2026-12-23",
+      "verification": "official_page_read",
+      "review_note": null,
+      "approver": null
+    },
+    {
+      "id": "IN-RBI-OUTSOURCING-2025",
+      "jurisdiction": "India",
+      "sectors": [
+        "bfsi"
+      ],
+      "pillars": [
+        "regulatory_alignment",
+        "auditability"
+      ],
+      "status": "in_force",
+      "title": "RBI (Commercial Banks – Managing Risks in Outsourcing) Directions, 2025",
+      "claim": "RBI's outsourcing directions of 28 November 2025 for commercial banks cover IT outsourcing, including cloud, and require audit rights for the bank and access for RBI.",
+      "source_url": "https://www.rbi.org.in/scripts/BS_ViewMasDirections.aspx?id=13139",
+      "date_checked": "2026-12-23",
+      "verification": "official_page_read",
+      "review_note": "Applies to commercial banks. The IT and cloud clauses (paras 69-92) were read in summary; confirm the wording before quoting it.",
+      "approver": null
+    },
+    {
+      "id": "IN-RBI-IT-OUTSOURCING-2023",
+      "jurisdiction": "India",
+      "sectors": [
+        "bfsi"
+      ],
+      "pillars": [],
+      "status": "superseded",
+      "title": "RBI (Outsourcing of Information Technology Services) Directions, 2023",
+      "claim": "For commercial banks these directions were replaced by the outsourcing directions of 28 November 2025.",
+      "source_url": "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12486",
+      "date_checked": "2026-12-23",
+      "verification": "official_page_read",
+      "review_note": "Kept for reference and never cited. The 2025 repeal clause is generic and was read in summary.",
+      "approver": null
+    }
+  ]
+}

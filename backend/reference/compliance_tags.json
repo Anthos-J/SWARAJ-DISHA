@@ -1,0 +1,307 @@
+{
+  "note": "What each atlas compliance tag means. Only 'certified_claim' and 'residency' (1 point) and 'aligned' (0.5) can satisfy a requirement. 'certified_claim' means the atlas lists the claim; no certificate has been seen. Tags are matched whole and case-insensitively.",
+  "requirements": {
+    "India_Data_Residency": "India data residency commitment",
+    "MeitY": "MeitY cloud empanelment",
+    "RBI": "RBI outsourcing compliance",
+    "STQC": "STQC audit",
+    "GDPR": "GDPR compliance",
+    "EU_AI_Act": "EU AI Act readiness",
+    "UAE_IAS": "UAE information assurance (IAS)",
+    "Saudi_NCA": "Saudi NCA controls"
+  },
+  "tags": {
+    "MeitY": {
+      "kind": "certified_claim",
+      "satisfies": [
+        "MeitY"
+      ]
+    },
+    "MeitY_MeghRaj": {
+      "kind": "certified_claim",
+      "satisfies": [
+        "MeitY"
+      ]
+    },
+    "STQC": {
+      "kind": "certified_claim",
+      "satisfies": [
+        "STQC"
+      ]
+    },
+    "RBI": {
+      "kind": "certified_claim",
+      "satisfies": [
+        "RBI"
+      ]
+    },
+    "SEBI": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "IRDAI": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "ISO27001": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "SOC2": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "GDPR": {
+      "kind": "certified_claim",
+      "satisfies": [
+        "GDPR"
+      ]
+    },
+    "UK_GDPR": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "EU_AI_Act": {
+      "kind": "certified_claim",
+      "satisfies": [
+        "EU_AI_Act"
+      ]
+    },
+    "Swiss_FADP": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "UAE_IAS": {
+      "kind": "certified_claim",
+      "satisfies": [
+        "UAE_IAS"
+      ]
+    },
+    "NESA": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "Saudi_NCA": {
+      "kind": "certified_claim",
+      "satisfies": [
+        "Saudi_NCA"
+      ]
+    },
+    "NCA_ECC_CCC": {
+      "kind": "certified_claim",
+      "satisfies": [
+        "Saudi_NCA"
+      ]
+    },
+    "PDPL_In_Kingdom": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "Singapore_PDPA": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "SecNumCloud_3_2_Provider": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "Tier_III": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "Tier_IV_Plus": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "Rated_4": {
+      "kind": "certified_claim",
+      "satisfies": []
+    },
+    "MeitY_Aligned": {
+      "kind": "aligned",
+      "satisfies": [
+        "MeitY"
+      ]
+    },
+    "APRA_Aligned": {
+      "kind": "aligned",
+      "satisfies": []
+    },
+    "India_Data_Residency": {
+      "kind": "residency",
+      "satisfies": [
+        "India_Data_Residency"
+      ]
+    },
+    "Strict_India_Residency": {
+      "kind": "residency",
+      "satisfies": [
+        "India_Data_Residency"
+      ]
+    },
+    "Japan_Data_Residency": {
+      "kind": "residency",
+      "satisfies": []
+    },
+    "Australia_Data_Residency": {
+      "kind": "residency",
+      "satisfies": []
+    },
+    "NSE_BSE_Listed": {
+      "kind": "listing",
+      "satisfies": []
+    },
+    "Nasdaq_Listed": {
+      "kind": "listing",
+      "satisfies": []
+    },
+    "Audited_Public_Disclosures": {
+      "kind": "listing",
+      "satisfies": []
+    },
+    "EEA": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "ASEAN_Hub": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Japan_Presence": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_United_States": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_Malaysia": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_Norway": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_United_Arab_Emirates": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_United_Kingdom": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_Indonesia": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_Finland": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_China": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_Australia": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_Portugal": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Country_Iceland": {
+      "kind": "geography",
+      "satisfies": []
+    },
+    "Enterprise_OEM_Ecosystem": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "EuroHPC_Sovereign": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "EuroHPC_Partner": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Govt_PSU": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "BFSI": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "BFSI_Community_Cloud": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Managed_24x7": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Startup_India": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Enterprise_Security": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Sovereign_AI": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Enterprise_Govt": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "METI_Supported": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Vietnam_Sovereign_AI": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Saudi_PIF_Sovereign": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "SDAIA": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "L4_UAE_Sovereign": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Malaysia_Sovereign_AI": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Green_Power": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Australia_SEA_Sovereign": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "Energy_Efficient": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "EU_Sovereign": {
+      "kind": "descriptor",
+      "satisfies": []
+    },
+    "France_Sovereign": {
+      "kind": "descriptor",
+      "satisfies": []
+    }
+  }
+}

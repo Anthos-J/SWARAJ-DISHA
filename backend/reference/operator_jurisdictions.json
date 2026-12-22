@@ -1,0 +1,192 @@
+{
+  "note": "Ownership evidence by provider_id. Providers missing here, or with control 'undisclosed', show 'Undisclosed - confirm via RFQ'. providers.hq_country in atlas.db is not ownership evidence and is never used.",
+  "operators": {
+    "PRV_ESDS": {
+      "provider_name": "ESDS Software Solution",
+      "legal_entity": "ESDS Software Solution Limited",
+      "entity_country": "India",
+      "parent_name": null,
+      "parent_country": "India",
+      "control": "self_controlled",
+      "source_url": "https://www.sebi.gov.in/sebi_data/commondocs/aug-2026/ESDS%20Software%20Solution%20Limited%20-%20Abridged%20Prospectus_p.pdf",
+      "date_checked": "2026-12-23",
+      "note": "Listed in India in September 2026."
+    },
+    "PRV_YOTTA": {
+      "provider_name": "Yotta Data Services",
+      "legal_entity": "Yotta Data Services Private Limited",
+      "entity_country": "India",
+      "parent_name": "Nidar Infrastructure Limited",
+      "parent_country": "Cayman Islands",
+      "control": "parent",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1848437/000110465925000318/tm2432353d1_ex2-1.htm",
+      "date_checked": "2026-12-23",
+      "note": "Indian company wholly owned by a Cayman Islands holding company, per SEC filings. The group is led by the Hiranandani family."
+    },
+    "PRV_E2E": {
+      "provider_name": "E2E Networks",
+      "legal_entity": "E2E Networks Limited",
+      "entity_country": "India",
+      "parent_name": null,
+      "parent_country": "India",
+      "control": "self_controlled",
+      "source_url": "https://nsearchives.nseindia.com/corporate/PAM_15052025180512_Intimation15052025.pdf",
+      "date_checked": "2026-12-23",
+      "note": "Listed in India. Larsen & Toubro holds a minority stake of about 18%."
+    },
+    "PRV_NEYSA": {
+      "provider_name": "Neysa Networks",
+      "legal_entity": "Neysa Networks Private Limited",
+      "entity_country": "India",
+      "parent_name": "Blackstone",
+      "parent_country": "United States",
+      "control": "parent",
+      "source_url": "https://www.blackstone.com/news/press/blackstone-leads-funding-of-over-1-billion-to-neysa-to-work-towards-building-indias-leading-ai-infrastructure-platform/",
+      "date_checked": "2026-12-23",
+      "note": "Majority investment announced February 2026 and cleared by the Competition Commission of India. Confirm that it has completed."
+    },
+    "PRV_TATA": {
+      "provider_name": "Tata Communications",
+      "legal_entity": "Tata Communications Limited",
+      "entity_country": "India",
+      "parent_name": "Tata Sons (with Panatone Finvest)",
+      "parent_country": "India",
+      "control": "parent",
+      "source_url": "https://www.tatacommunications.com/hubfs/Shareholding%20Patterns/docs/www_tatacommunications%20(6).pdf",
+      "date_checked": "2026-12-23",
+      "note": "Promoter group holds about 59%."
+    },
+    "PRV_CYFUTURE": {
+      "provider_name": "Cyfuture AI",
+      "legal_entity": "Cyfuture India Private Limited",
+      "entity_country": "India",
+      "parent_name": null,
+      "parent_country": null,
+      "control": "undisclosed",
+      "source_url": "https://www.tofler.in/cyfuture-india-private-limited/company/U72200RJ2001PTC017138",
+      "date_checked": "2026-12-23",
+      "note": "Registered in India; shareholders not established."
+    },
+    "PRV_NEEV": {
+      "provider_name": "NeevCloud (RackBank Group)",
+      "legal_entity": "RackBank Datacenters Private Limited",
+      "entity_country": "India",
+      "parent_name": null,
+      "parent_country": null,
+      "control": "undisclosed",
+      "source_url": "https://www.rackbank.com/about-rackbank.php",
+      "date_checked": "2026-12-23",
+      "note": "Operates from Indore; shareholders not established."
+    },
+    "PRV_LTVYOMA": {
+      "provider_name": "L&T-Vyoma / LTN Compute",
+      "legal_entity": "Vyoma.AI Limited and LTN Compute Private Limited",
+      "entity_country": "India",
+      "parent_name": "Larsen & Toubro Limited",
+      "parent_country": "India",
+      "control": "parent",
+      "source_url": "https://inc42.com/features/inside-lt-vyomas-plan-to-build-indias-ai-infrastructure-giant/",
+      "date_checked": "2026-12-23",
+      "note": "NVIDIA has agreed to take a minority stake of about 14% in LTN Compute."
+    },
+    "PRV_JIO": {
+      "provider_name": "Reliance Industries / Jio Platforms",
+      "legal_entity": "Reliance Intelligence Limited",
+      "entity_country": "India",
+      "parent_name": "Reliance Industries Limited",
+      "parent_country": "India",
+      "control": "parent",
+      "source_url": "https://www.telecomtv.com/content/ai/india-s-reliance-forms-new-ai-subsidiary-53728/",
+      "date_checked": "2026-12-23",
+      "note": "Wholly owned subsidiary."
+    },
+    "PRV_CTRLS": {
+      "provider_name": "CtrlS Datacenters",
+      "legal_entity": "CtrlS Datacenters Limited",
+      "entity_country": "India",
+      "parent_name": null,
+      "parent_country": null,
+      "control": "undisclosed",
+      "source_url": "https://www.tofler.in/ctrl-s-datacenters-limited/company/U72200TG2007PLC056007",
+      "date_checked": "2026-12-23",
+      "note": "Unlisted Indian public company; shareholding not established. A large commitment by a Canadian pension fund was reported in June 2026."
+    },
+    "PRV_SIFY": {
+      "provider_name": "Sify Technologies",
+      "legal_entity": "Sify Technologies Limited",
+      "entity_country": "India",
+      "parent_name": null,
+      "parent_country": null,
+      "control": "undisclosed",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/0001094324/000157587225000398/sify-20250331.htm",
+      "date_checked": "2026-12-23",
+      "note": "Organised in India and listed on Nasdaq; controlling shareholder not verified."
+    },
+    "PRV_NTT": {
+      "provider_name": "NTT Global / Communications",
+      "legal_entity": "NTT Global Data Centers (India)",
+      "entity_country": null,
+      "parent_name": "NTT Group",
+      "parent_country": "Japan",
+      "control": "parent",
+      "source_url": "https://www.datacenterknowledge.com/archives/2012/01/25/ntt-communications-acquires-indias-netmagic",
+      "date_checked": "2026-12-23",
+      "note": "Formerly Netmagic, in which NTT bought control in 2012."
+    },
+    "PRV_ADANI": {
+      "provider_name": "AdaniConneX",
+      "legal_entity": "AdaniConneX",
+      "entity_country": "India",
+      "parent_name": "Adani Enterprises and EdgeConneX (50:50)",
+      "parent_country": null,
+      "control": "joint_venture",
+      "source_url": "https://www.edgeconnex.com/company/news-and-pr/adaniconnex-a-new-joint-venture-formed-between-edgeconnex-and-adani-enterprises-to-empower-digital-india-with-a-national-platform-of-data-centers/",
+      "date_checked": "2026-12-23",
+      "note": "Equal joint venture between an Indian group and a foreign operator."
+    },
+    "PRV_NETWEB_TECHNOLOGIES_INDIA": {
+      "provider_name": "Netweb Technologies India",
+      "legal_entity": "Netweb Technologies India Limited",
+      "entity_country": "India",
+      "parent_name": null,
+      "parent_country": "India",
+      "control": "self_controlled",
+      "source_url": "https://trendlyne.com/equity/share-holding/1544933/NETWEB/30-06-2026/netweb-technologies-india-ltd/",
+      "date_checked": "2026-12-23",
+      "note": "Listed in India; the promoter family holds a majority."
+    },
+    "PRV_ACECLOUD_AI": {
+      "provider_name": "ACECloud.ai",
+      "legal_entity": "Real Time Data Services Private Limited",
+      "entity_country": "India",
+      "parent_name": null,
+      "parent_country": null,
+      "control": "undisclosed",
+      "source_url": "https://acecloud.ai/legal/terms-of-services-agreement/",
+      "date_checked": "2026-12-23",
+      "note": "A US affiliate contracts with customers outside India; shareholders not established."
+    },
+    "PRV_IONOS_SE": {
+      "provider_name": "IONOS SE",
+      "legal_entity": "IONOS SE",
+      "entity_country": "Germany",
+      "parent_name": "United Internet AG",
+      "parent_country": "Germany",
+      "control": "parent",
+      "source_url": "https://www.ionos-group.com/fileadmin/Publications/Berichte/FY_2025/IONOS_Group_SE_Financial_Statements_2025.pdf",
+      "date_checked": "2026-12-23",
+      "note": "United Internet held 63.8% of IONOS Group SE at the end of 2025."
+    },
+    "PRV_G42": {
+      "provider_name": "G42 / Core42",
+      "legal_entity": "Core42",
+      "entity_country": "United Arab Emirates",
+      "parent_name": "G42",
+      "parent_country": "United Arab Emirates",
+      "control": "parent",
+      "source_url": "https://www.khaleejtimes.com/tech/gitex-global-abu-dhabis-g42-merges-3-subsidiaries-creating-technology-giant-core42",
+      "date_checked": "2026-12-23",
+      "note": "G42 also has outside investors, including Microsoft."
+    }
+  }
+}

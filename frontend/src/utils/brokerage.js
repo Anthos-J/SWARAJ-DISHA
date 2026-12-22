@@ -8,6 +8,7 @@ export const DEFAULT_BROKERAGE_DESK = {
   swarajBodhi: true,
   managedSec: true,
   fxHedge: true,
+  revealPartners: false, // when true, client files name partners instead of "Partner A"
   sourceLabel: 'Manual / Reference Rate',
 };
 

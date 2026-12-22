@@ -23,6 +23,27 @@ async function request(path, options = {}) {
   return resp.json();
 }
 
+async function download(path, payload, filename) {
+  const resp = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) {
+    const body = await resp.json().catch(() => null);
+    const detail = typeof body?.detail === 'string' ? body.detail : `error ${resp.status}`;
+    throw new Error(`Export failed: ${detail}`);
+  }
+  const url = window.URL.createObjectURL(await resp.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+}
+
 export const api = {
   baseUrl: API_BASE,
   health: () => request('/api/health'),
@@ -67,6 +88,11 @@ export const api = {
     }),
   compareEvaluate: (payload) =>
     request('/api/compare/evaluate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getSovereigntyScorecard: (payload) =>
+    request('/api/sovereignty/scorecard', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -128,26 +154,16 @@ export const api = {
     request(`/api/partners/overlays/${encodeURIComponent(overlayId)}`, {
       method: 'DELETE',
     }),
-  exportBOQ: async (payload) => {
-    const resp = await fetch(`${API_BASE}/api/export/boq`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!resp.ok) {
-      const body = await resp.json().catch(() => null);
-      const detail = typeof body?.detail === 'string' ? body.detail : `error ${resp.status}`;
-      throw new Error(`Export failed: ${detail}`);
-    }
-    const blob = await resp.blob();
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    const safeName = (payload.anonymized_code || 'ESDS_AI_Factory_BoQ').replace(/\s+/g, '_');
-    a.download = `${safeName}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.URL.revokeObjectURL(url);
-  },
+  exportBOQ: (payload) =>
+    download(
+      '/api/export/boq',
+      payload,
+      `${(payload.anonymized_code || 'ESDS_AI_Factory_BoQ').replace(/\s+/g, '_')}.xlsx`
+    ),
+  exportProposal: (payload) =>
+    download(
+      '/api/export/proposal-pdf',
+      payload,
+      payload.include_internal_margin ? 'ESDS-INTERNAL-PROPOSAL-MARGIN.pdf' : 'ESDS-AI-PROPOSAL.pdf'
+    ),
 };

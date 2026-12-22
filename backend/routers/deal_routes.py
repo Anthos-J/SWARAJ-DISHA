@@ -13,7 +13,7 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from backend.config import get_fx_rate
 from backend.db import (
@@ -31,6 +31,7 @@ from backend.engine import (
     size_workload,
 )
 from backend.exporter import InvalidShortlistError, generate_boq_workbook
+from backend.pdf_exporter import generate_proposal_pdf
 from backend.pricing_ml import get_pricing_evaluator, normalize_commitment_tier
 from backend.schemas import (
     BOQExportRequest,
@@ -40,6 +41,7 @@ from backend.schemas import (
     BrokerageSimulationResult,
     ClientBriefInput,
     PricingModelStats,
+    ProposalPDFRequest,
     QuoteEvaluation,
     QuoteEvaluationRequest,
     RFQCreateRequest,
@@ -351,7 +353,8 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
 
         # Warn before a blind RFQ carries the client's name in the text suppliers read
         if req.is_confidential and not req.acknowledge_name_warning:
-            named = _client_words_in_notes(req.supplier_notes, [req.client_label, brief_client_name])
+            supplier_text = "\n".join([req.supplier_notes or "", *req.sovereignty_questions])
+            named = _client_words_in_notes(supplier_text, [req.client_label, brief_client_name])
             if named:
                 raise HTTPException(
                     status_code=409,
@@ -388,6 +391,7 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
                 "Confirm energized MW availability and binding handover SLA weeks.",
                 "Specify contractual uptime SLA %, spare node ratio %, and liquid cooling readiness.",
                 "Confirm support for 24-hr Proof-of-Goodput pilot (NCCL busbw, tokens/sec, storage read GB/s).",
+                *dict.fromkeys(q.strip() for q in req.sovereignty_questions if q.strip()),
             ],
         }
 
@@ -580,4 +584,20 @@ def export_boq_xlsx(req: BOQExportRequest) -> StreamingResponse:
         iter([xlsx_bytes]),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/export/proposal-pdf")
+def export_proposal_pdf(req: ProposalPDFRequest) -> Response:
+    """Return the executive proposal. The margin page and partner names are opt-in."""
+    try:
+        pdf_bytes = generate_proposal_pdf(req)
+    except InvalidShortlistError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    code = re.sub(r"[^A-Za-z0-9._-]+", "_", req.anonymized_code or "") or "ESDS_AI_Factory_Proposal"
+    prefix = "INTERNAL_" if req.include_internal_margin and "INTERNAL" not in code.upper() else ""
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{prefix}{code}.pdf"'},
     )

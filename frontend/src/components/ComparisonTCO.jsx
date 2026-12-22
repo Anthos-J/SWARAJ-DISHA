@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, Briefcase, Download, Plus, ShieldAlert, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Briefcase, Download, FileText, Plus, ShieldAlert, Trash2, Users } from 'lucide-react';
 import { api } from '../api/client';
 import { useAtlas } from '../state/AtlasContext';
 import {
@@ -23,6 +23,7 @@ import {
 } from '../utils/formatters';
 import { buildBrokerageScenario } from '../utils/brokerage';
 import BlindRFQDealRoom from './BlindRFQDealRoom';
+import SovereigntyScorecard, { sovereigntyDefaults } from './SovereigntyScorecard';
 
 const GPU_OPTIONS = [
   'B300',
@@ -81,7 +82,9 @@ export default function ComparisonTCO() {
   const [termMax, setTermMax] = useState(MIN_TERM_SLIDER_MAX);
   const [storageNetPct, setStorageNetPct] = useState(brief?.storage_network_uplift_pct ?? 12);
   const [aiopsPct, setAiopsPct] = useState(brief?.managed_aiops_pct ?? 8);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState(null); // null | 'boq' | 'pdf'
+  const [sovereignty, setSovereignty] = useState(() => sovereigntyDefaults(brief));
+  const [rfqQuestions, setRfqQuestions] = useState([]);
 
   const [brokerageResult, setBrokerageResult] = useState(null);
   const [simulating, setSimulating] = useState(false);
@@ -109,6 +112,7 @@ export default function ComparisonTCO() {
     });
     setStorageNetPct(activeMatch.spec?.storage_network_uplift_pct ?? 12);
     setAiopsPct(activeMatch.spec?.managed_aiops_pct ?? 8);
+    setSovereignty(sovereigntyDefaults(activeMatch.spec));
   }, [activeMatch]);
 
   // Consume 1-click "Load into Brokerage Desk" seed from BlindRFQDealRoom
@@ -278,7 +282,7 @@ export default function ComparisonTCO() {
 
   const handleExport = async () => {
     if (!availableIds.length) return;
-    setExporting(true);
+    setExporting('boq');
     try {
       const includeBrokerage = deskMode === 'brokerage' && currentBrokerageScenario != null;
       await api.exportBOQ({
@@ -287,6 +291,7 @@ export default function ComparisonTCO() {
         anonymized_code: includeBrokerage ? 'ESDS-INTERNAL-BOQ-MARGIN' : 'ESDS-BOQ-EXPORT',
         brokerage_scenario: activeScenario,
         include_internal_sheet: includeBrokerage,
+        reveal_partner_names: brokerageDesk.revealPartners,
         brokerage_items: includeBrokerage
           ? rows.map(({ match }) => ({
               provider_name: match.provider_name,
@@ -304,7 +309,33 @@ export default function ComparisonTCO() {
     } catch (err) {
       showToast(err.message, 'warn');
     } finally {
-      setExporting(false);
+      setExporting(null);
+    }
+  };
+
+  const handleExportProposal = async () => {
+    if (!availableIds.length) return;
+    const internal = deskMode === 'brokerage';
+    setExporting('pdf');
+    try {
+      await api.exportProposal({
+        ...briefFields,
+        facility_ids: availableIds,
+        target_residency: sovereignty.target,
+        sector: sovereignty.sector,
+        include_esds_wrapper: sovereignty.wrapper,
+        brokerage_scenario: activeScenario,
+        include_internal_margin: internal,
+        reveal_partner_names: internal || brokerageDesk.revealPartners,
+      });
+      showToast(
+        internal ? 'Downloaded internal proposal with margin page (.pdf)' : 'Downloaded client proposal (.pdf)',
+        'success'
+      );
+    } catch (err) {
+      showToast(err.message, 'warn');
+    } finally {
+      setExporting(null);
     }
   };
 
@@ -357,13 +388,33 @@ export default function ComparisonTCO() {
             </button>
           )}
           <button
-            disabled={!availableIds.length || exporting || loading || !visible}
+            disabled={
+              !availableIds.length ||
+              exporting != null ||
+              loading ||
+              !visible ||
+              (deskMode === 'brokerage' && !currentBrokerageScenario)
+            }
+            onClick={handleExportProposal}
+            className="flex items-center gap-1.5 rounded-lg border border-champagne/50 bg-champagne/10 px-4 py-2 text-xs font-semibold text-champagne hover:bg-champagne/20 disabled:opacity-50"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>
+              {exporting === 'pdf'
+                ? 'Generating .pdf...'
+                : deskMode === 'brokerage'
+                ? 'Export Internal Proposal (.pdf)'
+                : 'Export Executive Proposal (.pdf)'}
+            </span>
+          </button>
+          <button
+            disabled={!availableIds.length || exporting != null || loading || !visible}
             onClick={handleExport}
             className="flex items-center gap-1.5 rounded-lg bg-ctaBg px-4 py-2 text-xs font-semibold text-ctaFg hover:opacity-90 disabled:opacity-50 shadow-glow"
           >
             <Download className="h-3.5 w-3.5" />
             <span>
-              {exporting
+              {exporting === 'boq'
                 ? 'Generating .xlsx...'
                 : deskMode === 'brokerage'
                 ? 'Export Internal BoQ + Margin (.xlsx)'
@@ -424,6 +475,15 @@ export default function ComparisonTCO() {
                   />
                 </label>
               </div>
+              <label className="flex cursor-pointer items-start gap-2 text-[11px] text-ivory">
+                <input
+                  type="checkbox"
+                  checked={brokerageDesk.revealPartners}
+                  onChange={(e) => updateBrokerageDesk({ revealPartners: e.target.checked })}
+                  className="mt-0.5 accent-emerald-600"
+                />
+                Name partners in client files (off: “Partner A”)
+              </label>
               <SliderBox
                 label="Wholesale Spread (% of Cost)"
                 value={`+${brokerageDesk.spreadPct}%`}
@@ -635,6 +695,17 @@ export default function ComparisonTCO() {
               </button>
             </div>
           )}
+          {deskMode === 'client' && brokerageDesk.revealPartners && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+              <span>Client files will name partners, so the client could contact them directly.</span>
+              <button
+                onClick={() => updateBrokerageDesk({ revealPartners: false })}
+                className="rounded border border-amber-400 px-2 py-0.5 font-medium hover:bg-amber-100 dark:hover:bg-amber-500/20"
+              >
+                Hide partner names
+              </button>
+            </div>
+          )}
           {/* Comparison Matrix */}
           <div className={`overflow-x-auto rounded-xl border border-hairline bg-panel ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full min-w-[900px] text-left text-xs">
@@ -768,9 +839,24 @@ export default function ComparisonTCO() {
         </>
       )}
 
+      {visible && availableIds.length > 0 && (
+        <SovereigntyScorecard
+          facilityIds={rows.map(({ match }) => match.facility_id)}
+          splitPlan={activeMatch?.split_plan}
+          settings={sovereignty}
+          onChange={(changes) => setSovereignty((prev) => ({ ...prev, ...changes }))}
+          onAddToRfq={(questions) => {
+            setRfqQuestions(questions);
+            showToast(`Added ${questions.length} questions to the next Blind RFQ`, 'success');
+          }}
+        />
+      )}
+
       {/* Blind RFQ Deal Room */}
       <BlindRFQDealRoom
         shortlistIds={availableIds}
+        extraQuestions={rfqQuestions}
+        onClearQuestions={() => setRfqQuestions([])}
         briefFields={briefFields}
         requiresFabric={visible?.sizing.requires_high_speed_fabric ?? true}
       />
