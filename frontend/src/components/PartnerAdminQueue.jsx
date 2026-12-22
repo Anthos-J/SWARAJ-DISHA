@@ -54,10 +54,10 @@ export default function PartnerAdminQueue() {
     lat: '',
     lng: '',
     available_gpu_model: 'H200',
-    available_gpu_count: '64',
+    available_gpu_count: '',
     wholesale_usd_hr: '',
     interconnect_confirmed: 'unverified_confirm_rfq',
-    handover_weeks: '4',
+    handover_weeks: '',
     contact_name: 'ESDS Partner Ops',
     contact_email: 'partners@esds.co.in',
   });
@@ -142,11 +142,11 @@ export default function PartnerAdminQueue() {
       lat: '',
       lng: '',
       available_gpu_model: (provider.clean_gpu_list || '').split(',')[0]?.trim() || 'H200',
-      available_gpu_count: '64',
+      available_gpu_count: '',
       // Never auto-pair provider's global min_clean_usd_hr (may belong to a legacy/spot SKU) with flagship GPU
       wholesale_usd_hr: '',
       interconnect_confirmed: 'unverified_confirm_rfq',
-      handover_weeks: '4',
+      handover_weeks: '',
       contact_name: 'ESDS Partner Ops',
       contact_email: 'partners@esds.co.in',
     });
@@ -169,7 +169,7 @@ export default function PartnerAdminQueue() {
         available_gpu_count: Number(promoteForm.available_gpu_count),
         wholesale_usd_hr: promoteForm.wholesale_usd_hr !== '' ? Number(promoteForm.wholesale_usd_hr) : null,
         interconnect_confirmed: promoteForm.interconnect_confirmed,
-        handover_weeks: Number(promoteForm.handover_weeks),
+        handover_weeks: promoteForm.handover_weeks !== '' ? Number(promoteForm.handover_weeks) : null,
         contact_name: promoteForm.contact_name,
         contact_email: promoteForm.contact_email,
       });
@@ -207,7 +207,7 @@ export default function PartnerAdminQueue() {
         </div>
 
         <a
-          href="/partner-claim"
+          href="/partner-claim" target="_blank" rel="noreferrer"
           className="inline-flex items-center gap-1.5 rounded-lg bg-ctaBg px-3.5 py-2 text-xs font-semibold text-ctaFg hover:bg-ctaHover transition-colors"
         >
           <BadgeCheck className="h-3.5 w-3.5" />
@@ -246,7 +246,7 @@ export default function PartnerAdminQueue() {
           submissions.length === 0 ? (
             <div className="rounded-xl border border-dashed border-hairline bg-panel p-10 text-center text-xs text-muted">
               No submissions pending review. Partners can submit live capacity via{' '}
-              <a href="/partner-claim" className="text-champagne underline">
+              <a href="/partner-claim" target="_blank" rel="noreferrer" className="text-champagne underline">
                 /partner-claim
               </a>{' '}
               or click <strong className="text-ivory">Attach City &amp; Promote</strong> inside the Unmapped Cloud Queue.
@@ -619,6 +619,17 @@ export default function PartnerAdminQueue() {
                   min="1"
                   value={promoteForm.available_gpu_count}
                   onChange={(e) => setPromoteForm({ ...promoteForm, available_gpu_count: e.target.value })}
+                  className={`${modalInput} font-mono`}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] text-muted">Handover Weeks (blank = confirm via RFQ)</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="260"
+                  value={promoteForm.handover_weeks}
+                  onChange={(e) => setPromoteForm({ ...promoteForm, handover_weeks: e.target.value })}
                   className={`${modalInput} font-mono`}
                 />
               </label>

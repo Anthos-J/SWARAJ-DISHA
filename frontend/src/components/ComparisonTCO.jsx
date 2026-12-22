@@ -21,17 +21,30 @@ import {
   formatUsd,
   getBucketMeta,
 } from '../utils/formatters';
+import { buildBrokerageScenario } from '../utils/brokerage';
 import BlindRFQDealRoom from './BlindRFQDealRoom';
 
-const HOURS_PER_MONTH = 730;
-const COMMITMENT_PRIORITY = [
-  'reserved_3yr_plus',
-  'reserved_2yr',
-  'reserved_1yr',
-  'reserved_short',
-  'reserved_unspecified',
-  'on_demand',
+const GPU_OPTIONS = [
+  'B300',
+  'GB300',
+  'B200',
+  'GB200',
+  'H200',
+  'GH200',
+  'H100 SXM',
+  'H100 PCIe / NVL',
+  'MI355X',
+  'MI350X',
+  'MI325X',
+  'MI300X',
+  'A100 80GB',
+  'A100 40GB',
+  'L40S',
 ];
+const MIN_COUNT_SLIDER_MAX = 1024;
+const MIN_TERM_SLIDER_MAX = 60;
+// Used only when no client brief is active: nothing is assumed about compliance or residency
+const NO_BRIEF_TIMELINE_WEEKS = 13;
 
 const FALLBACK_DEFAULT_SHORTLIST = ['ESDS_002', 'IND_001', 'IND_003', 'IND_006'];
 
@@ -44,164 +57,172 @@ export default function ComparisonTCO() {
     setBriefModalOpen,
     brokerageSeedRate,
     setBrokerageSeedRate,
+    deskMode,
+    setDeskMode,
+    brokerageDesk,
+    updateBrokerageDesk,
+    clientRateEnabled,
+    setClientRateEnabled,
     showToast,
     theme,
   } = useAtlas();
   const isDark = theme === 'dark';
 
-  const [deskMode, setDeskMode] = useState('client'); // 'client' | 'brokerage'
-  const [dossiers, setDossiers] = useState([]);
-  const [chips, setChips] = useState([]);
+  const brief = activeMatch?.spec || null;
+
+  const [comparison, setComparison] = useState(null);
+  const [compareError, setCompareError] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const [gpuLabel, setGpuLabel] = useState(activeMatch?.sizing?.selected_gpu || 'B300');
-  const [gpuCount, setGpuCount] = useState(Math.min(512, Math.max(8, activeMatch?.sizing?.gpu_count || 64)));
-  const [contractMonths, setContractMonths] = useState(36);
-  const [storageNetPct, setStorageNetPct] = useState(12);
-  const [aiopsPct, setAiopsPct] = useState(8);
+  const [gpuCount, setGpuCount] = useState(activeMatch?.sizing?.gpu_count || 64);
+  const [contractMonths, setContractMonths] = useState(brief?.contract_months || 36);
+  const [countMax, setCountMax] = useState(MIN_COUNT_SLIDER_MAX);
+  const [termMax, setTermMax] = useState(MIN_TERM_SLIDER_MAX);
+  const [storageNetPct, setStorageNetPct] = useState(brief?.storage_network_uplift_pct ?? 12);
+  const [aiopsPct, setAiopsPct] = useState(brief?.managed_aiops_pct ?? 8);
   const [exporting, setExporting] = useState(false);
 
-  // Module 2A: ESDS Brokerage Margin & SWARAJ Attach Simulator state
-  const [wholesaleRate, setWholesaleRate] = useState('4.10');
-  const [fxRate, setFxRate] = useState('85');
-  const [spreadPct, setSpreadPct] = useState(6);
-  const [swarajCloud, setSwarajCloud] = useState(true);
-  const [swarajBodhi, setSwarajBodhi] = useState(true);
-  const [managedSec, setManagedSec] = useState(true);
-  const [fxHedge, setFxHedge] = useState(true);
-  const [wholesaleSourceLabel, setWholesaleSourceLabel] = useState('Manual / Reference Rate');
   const [brokerageResult, setBrokerageResult] = useState(null);
   const [simulating, setSimulating] = useState(false);
+
+  // Set the cluster exactly as given, widening the sliders instead of cutting the value
+  const applyCluster = ({ gpu, count, months }) => {
+    if (gpu) setGpuLabel(gpu);
+    if (count) {
+      setGpuCount(count);
+      setCountMax(Math.max(MIN_COUNT_SLIDER_MAX, count));
+    }
+    if (months) {
+      setContractMonths(months);
+      setTermMax(Math.max(MIN_TERM_SLIDER_MAX, months));
+    }
+  };
+
+  // Sync defaults when user runs a new match
+  useEffect(() => {
+    if (!activeMatch?.sizing) return;
+    applyCluster({
+      gpu: activeMatch.sizing.selected_gpu,
+      count: activeMatch.sizing.gpu_count,
+      months: activeMatch.spec?.contract_months,
+    });
+    setStorageNetPct(activeMatch.spec?.storage_network_uplift_pct ?? 12);
+    setAiopsPct(activeMatch.spec?.managed_aiops_pct ?? 8);
+  }, [activeMatch]);
 
   // Consume 1-click "Load into Brokerage Desk" seed from BlindRFQDealRoom
   useEffect(() => {
     if (brokerageSeedRate?.rate) {
-      setWholesaleRate(String(Number(brokerageSeedRate.rate).toFixed(2)));
-      setWholesaleSourceLabel(
-        `RFQ Quote — ${brokerageSeedRate.providerName || 'Partner'}`
-      );
+      updateBrokerageDesk({
+        wholesaleRate: String(brokerageSeedRate.rate),
+        sourceLabel: `RFQ Quote — ${brokerageSeedRate.providerName || 'Partner'}`,
+      });
+      applyCluster({
+        gpu: brokerageSeedRate.gpuLabel,
+        count: brokerageSeedRate.gpuCount,
+        months: brokerageSeedRate.contractMonths,
+      });
       setDeskMode('brokerage');
       setBrokerageSeedRate(null);
     }
-  }, [brokerageSeedRate, setBrokerageSeedRate]);
+  }, [brokerageSeedRate, setBrokerageSeedRate, setDeskMode, updateBrokerageDesk]);
 
-  // Sync defaults when user runs a new match
-  useEffect(() => {
-    if (activeMatch?.sizing) {
-      setGpuLabel(activeMatch.sizing.selected_gpu || 'B300');
-      setGpuCount(Math.min(512, Math.max(8, activeMatch.sizing.gpu_count || 64)));
-    }
-  }, [activeMatch]);
+  const currentBrokerageScenario = useMemo(
+    () => buildBrokerageScenario(brokerageDesk, { gpuLabel, gpuCount, contractMonths }),
+    [brokerageDesk, gpuLabel, gpuCount, contractMonths]
+  );
+  const activeScenario =
+    deskMode === 'brokerage' || clientRateEnabled ? currentBrokerageScenario : null;
 
-  useEffect(() => {
-    api.getChips().then((res) => setChips(res.chips || [])).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    const ids = shortlistIds.length > 0 ? shortlistIds : [];
-    if (!ids.length) {
-      setDossiers([]);
-      return;
-    }
-    setLoading(true);
-    Promise.all(ids.map((id) => api.getFacility(id).catch(() => null)))
-      .then((res) => setDossiers(res.filter(Boolean)))
-      .finally(() => setLoading(false));
-  }, [shortlistIds]);
-
-  const chipPhysics = useMemo(() => {
-    const alias = { GB200: 'B200', GB300: 'B300', GH200: 'H200', 'H100 PCIe / NVL': 'H100', 'A100 40GB': 'A100' };
-    const key = alias[gpuLabel] || gpuLabel;
-    return (
-      chips.find((c) => c.amcompute_gpu_label === gpuLabel) ||
-      chips.find((c) => c.chip_name === key) ||
-      chips.find((c) => c.chip_name === 'B300') ||
-      { tdp_watts: 1400, approx_chip_cost_usd: 43000 }
-    );
-  }, [chips, gpuLabel]);
-
-  const clusterMw = ((gpuCount * (chipPhysics.tdp_watts || 1400) * 1.45) / 1_000_000);
-  const overheadMult = 1 + (storageNetPct + aiopsPct) / 100;
-  const totalHours = contractMonths * HOURS_PER_MONTH;
-  const turnkeyCapex = gpuCount * (chipPhysics.approx_chip_cost_usd || 43000) * 1.6;
-  const turnkeyOpex = clusterMw * 1000 * 150 * contractMonths;
-  const turnkeyTotal = turnkeyCapex + turnkeyOpex;
-
-  const computedRows = useMemo(() => {
-    const skuOrder =
-      gpuLabel === 'GB200' ? ['GB200', 'B200'] : gpuLabel === 'GB300' ? ['GB300', 'B300'] : [gpuLabel];
-    return dossiers.map((d) => {
-      const fac = d.facility;
-      const clean = d.clean_offerings || [];
-      let chosen = null;
-      let onDemand = null;
-      for (const sku of skuOrder) {
-        const pool = clean.filter((o) => o.gpu_label === sku && o.usd_per_gpu_hour != null);
-        if (!pool.length) continue;
-        const odPool = pool.filter((o) => o.commitment_tier === 'on_demand');
-        if (odPool.length) onDemand = Math.min(...odPool.map((o) => Number(o.usd_per_gpu_hour)));
-        for (const tier of COMMITMENT_PRIORITY) {
-          const tierPool = pool.filter((o) => o.commitment_tier === tier);
-          if (tierPool.length) {
-            chosen = tierPool.reduce((a, b) => (Number(a.usd_per_gpu_hour) < Number(b.usd_per_gpu_hour) ? a : b));
-            break;
-          }
-        }
-        if (chosen) break;
-      }
-
-      const hourly = chosen ? Number(chosen.usd_per_gpu_hour) : null;
-      const reservedTotalM = hourly != null ? Number(((gpuCount * hourly * totalHours * overheadMult) / 1_000_000).toFixed(2)) : 0;
-      const odTotalM = onDemand != null ? Number(((gpuCount * onDemand * totalHours * overheadMult) / 1_000_000).toFixed(2)) : 0;
-      const matchObj = activeMatch?.matches?.find((m) => m.facility_id === fac.facility_id);
-      const isDelayRisk = fac.energized_mw === 0 || String(fac.status || '').toLowerCase().includes('under construction');
-      const delayMonthly = isDelayRisk ? gpuCount * (hourly ?? 4.0) * HOURS_PER_MONTH * 0.35 : 0;
-
-      return {
-        facility: fac,
-        chosen,
-        hourly,
-        onDemand,
-        reservedTotalM,
-        odTotalM,
-        turnkeyTotalM: Number((turnkeyTotal / 1_000_000).toFixed(2)),
-        matchObj,
-        isDelayRisk,
-        delayMonthly,
-      };
-    });
-  }, [dossiers, gpuLabel, gpuCount, totalHours, overheadMult, turnkeyTotal, activeMatch]);
-
-  const chartData = computedRows.map((r) => ({
-    name: r.facility.provider_name.replace('Software Solution', '').trim().slice(0, 18),
-    onDemandM: r.odTotalM || null,
-    reservedM: r.reservedTotalM || null,
-    turnkeyM: r.turnkeyTotalM,
-  }));
-
-  const delayCount = computedRows.filter((r) => r.isDelayRisk).length;
-
-  const currentBrokerageScenario = useMemo(() => {
-    const wh = Number(wholesaleRate);
-    const fx = Number(fxRate);
-    if (!Number.isFinite(wh) || wh <= 0 || !Number.isFinite(fx) || fx <= 0) return null;
-    return {
+  // One set of brief fields for the comparison, the BoQ and the Blind RFQ
+  const briefFields = useMemo(
+    () => ({
+      brief_id: activeMatch?.brief_id || null,
       gpu_label: gpuLabel,
       gpu_count: gpuCount,
       contract_months: contractMonths,
-      wholesale_usd_hr: wh,
-      fx_usd_to_inr: fx,
-      wholesale_spread_pct: spreadPct,
-      include_swaraj_portable_cloud: swarajCloud,
-      swaraj_portable_cloud_pct: 8.0,
-      include_swaraj_bodhi_aiops: swarajBodhi,
-      swaraj_bodhi_aiops_pct: 5.0,
-      include_managed_security: managedSec,
-      managed_security_pct: 4.0,
-      include_fx_hedge_buffer: fxHedge,
-      fx_hedge_buffer_pct: 3.0,
+      timeline_weeks: brief?.timeline_weeks ?? NO_BRIEF_TIMELINE_WEEKS,
+      storage_network_uplift_pct: storageNetPct,
+      managed_aiops_pct: aiopsPct,
+      client_name: activeMatch?.client_name || 'Confidential Enterprise Client',
+      is_confidential: activeMatch?.is_confidential ?? true,
+      compliance_required: brief?.compliance_required ?? [],
+      workload_type: brief?.workload_type ?? 'pre_training',
+      model_params_b: brief?.model_params_b ?? 70,
+      concurrent_users: brief?.concurrent_users ?? 1000,
+      precision: brief?.precision ?? 'bf16',
+      ownership_mode: brief?.ownership_mode ?? 'either',
+      target_region: brief?.target_region ?? null,
+      residency_country: brief?.residency_country ?? null,
+      include_depin: brief?.include_depin ?? false,
+      include_consumer: brief?.include_consumer ?? false,
+    }),
+    [activeMatch, brief, gpuLabel, gpuCount, contractMonths, storageNetPct, aiopsPct]
+  );
+
+  const compareRequest = useMemo(
+    () =>
+      shortlistIds.length
+        ? {
+            ...briefFields,
+            facility_ids: shortlistIds,
+            view: deskMode,
+            brokerage_scenario: activeScenario,
+          }
+        : null,
+    [briefFields, shortlistIds, deskMode, activeScenario]
+  );
+
+  // All prices, totals and scores come from the match engine. Debounced for the sliders.
+  useEffect(() => {
+    if (!compareRequest) {
+      setComparison(null);
+      setCompareError(null);
+      setLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setLoading(true);
+    const timer = window.setTimeout(() => {
+      api
+        .compareEvaluate(compareRequest)
+        .then((res) => {
+          if (cancelled) return;
+          setComparison(res);
+          setCompareError(null);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setComparison(null);
+          setCompareError(err.message);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [gpuLabel, gpuCount, contractMonths, wholesaleRate, fxRate, spreadPct, swarajCloud, swarajBodhi, managedSec, fxHedge]);
+  }, [compareRequest]);
+
+  // Never show rows from the other view: brokerage rows contain wholesale rates
+  const visible = comparison?.view === deskMode ? comparison : null;
+  const rows = visible?.rows || [];
+  const unavailableIds = visible?.unavailable_facility_ids || [];
+  const availableIds = shortlistIds.filter((id) => !unavailableIds.includes(id));
+
+  const toMillions = (usd) => (usd != null ? Number((usd / 1_000_000).toFixed(2)) : null);
+  const chartData = rows.map(({ match }) => ({
+    name: match.provider_name.replace('Software Solution', '').trim().slice(0, 18),
+    onDemandM: toMillions(match.tco.total_on_demand_usd),
+    reservedM: toMillions(match.tco.total_rental_usd),
+    turnkeyM: toMillions(match.tco.turnkey_total_usd),
+  }));
+
+  const delayCount = rows.filter(({ match }) => match.tco.delay_risk_active).length;
+  const showsClientRates = rows.some(({ match }) => match.pricing.price_source === 'esds_client_rate');
 
   // Call backend /api/brokerage/simulate so UI and Excel Sheet 4 share one source of truth
   useEffect(() => {
@@ -245,37 +266,32 @@ export default function ComparisonTCO() {
     ];
   }, [brokerageResult, gpuCount, gpuLabel, contractMonths]);
 
-  const handleLoadFromShortlist = (row) => {
-    if (row.hourly != null) {
-      setWholesaleRate(Number(row.hourly).toFixed(2));
-      setWholesaleSourceLabel(`Clean Price — ${row.facility.provider_name}`);
-    }
+  const handleLoadFromShortlist = (match) => {
+    updateBrokerageDesk({
+      wholesaleRate: String(match.pricing.usd_per_gpu_hour),
+      sourceLabel:
+        match.pricing.price_source === 'partner_verified_live'
+          ? `Partner-Verified Live — ${match.provider_name}`
+          : `Clean Price — ${match.provider_name}`,
+    });
   };
 
   const handleExport = async () => {
-    if (!shortlistIds.length) return;
+    if (!availableIds.length) return;
     setExporting(true);
     try {
       const includeBrokerage = deskMode === 'brokerage' && currentBrokerageScenario != null;
       await api.exportBOQ({
-        brief_id: activeMatch?.brief_id || null,
-        facility_ids: shortlistIds,
-        gpu_label: gpuLabel,
-        gpu_count: gpuCount,
-        contract_months: contractMonths,
-        timeline_weeks: 13,
-        storage_network_uplift_pct: storageNetPct,
-        managed_aiops_pct: aiopsPct,
-        client_name: activeMatch?.client_name || 'Confidential Enterprise Client',
-        is_confidential: activeMatch?.is_confidential ?? true,
-        compliance_required: ['RBI', 'MeitY', 'India_Data_Residency'],
+        ...briefFields,
+        facility_ids: availableIds,
         anonymized_code: includeBrokerage ? 'ESDS-INTERNAL-BOQ-MARGIN' : 'ESDS-BOQ-EXPORT',
-        brokerage_scenario: includeBrokerage ? currentBrokerageScenario : null,
+        brokerage_scenario: activeScenario,
+        include_internal_sheet: includeBrokerage,
         brokerage_items: includeBrokerage
-          ? computedRows.map((r) => ({
-              provider_name: r.facility.provider_name,
-              site_name: r.facility.site_name,
-              wholesale_usd_hr: r.hourly,
+          ? rows.map(({ match }) => ({
+              provider_name: match.provider_name,
+              site_name: match.site_name,
+              wholesale_usd_hr: match.pricing.usd_per_gpu_hour,
             }))
           : null,
       });
@@ -341,7 +357,7 @@ export default function ComparisonTCO() {
             </button>
           )}
           <button
-            disabled={!shortlistIds.length || exporting}
+            disabled={!availableIds.length || exporting || loading || !visible}
             onClick={handleExport}
             className="flex items-center gap-1.5 rounded-lg bg-ctaBg px-4 py-2 text-xs font-semibold text-ctaFg hover:opacity-90 disabled:opacity-50 shadow-glow"
           >
@@ -370,7 +386,7 @@ export default function ComparisonTCO() {
               </h2>
             </div>
             <span className="text-[11px] text-muted">
-              Source: <strong className="text-ivory">{wholesaleSourceLabel}</strong> · Exact engine math synced to Excel Sheet 4
+              Source: <strong className="text-ivory">{brokerageDesk.sourceLabel}</strong> · Exact engine math synced to Excel Sheet 4
             </span>
           </div>
 
@@ -387,10 +403,9 @@ export default function ComparisonTCO() {
                     step="0.01"
                     min="0.05"
                     max="100"
-                    value={wholesaleRate}
+                    value={brokerageDesk.wholesaleRate}
                     onChange={(e) => {
-                      setWholesaleRate(e.target.value);
-                      setWholesaleSourceLabel('Manual Edit');
+                      updateBrokerageDesk({ wholesaleRate: e.target.value, sourceLabel: 'Manual Edit' });
                     }}
                     className="h-9 w-full rounded-lg border border-hairline bg-obsidian px-2.5 font-mono text-sm font-semibold text-ivory focus:border-champagne/60 focus:outline-none"
                   />
@@ -403,33 +418,33 @@ export default function ComparisonTCO() {
                     type="number"
                     step="0.5"
                     min="1"
-                    value={fxRate}
-                    onChange={(e) => setFxRate(e.target.value)}
+                    value={brokerageDesk.fxRate}
+                    onChange={(e) => updateBrokerageDesk({ fxRate: e.target.value, fxEdited: true })}
                     className="h-9 w-full rounded-lg border border-hairline bg-obsidian px-2.5 font-mono text-sm text-ivory focus:border-champagne/60 focus:outline-none"
                   />
                 </label>
               </div>
               <SliderBox
                 label="Wholesale Spread (% of Cost)"
-                value={`+${spreadPct}%`}
+                value={`+${brokerageDesk.spreadPct}%`}
                 min={0}
                 max={20}
                 step={0.5}
-                raw={spreadPct}
-                onChange={setSpreadPct}
+                raw={brokerageDesk.spreadPct}
+                onChange={(v) => updateBrokerageDesk({ spreadPct: v })}
               />
-              {computedRows.some((r) => r.hourly != null) && (
+              {rows.some(({ match }) => match.pricing.usd_per_gpu_hour != null) && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] text-muted">Prefill from shortlist:</span>
-                  {computedRows
-                    .filter((r) => r.hourly != null)
-                    .map((r) => (
+                  {rows
+                    .filter(({ match }) => match.pricing.usd_per_gpu_hour != null)
+                    .map(({ match }) => (
                       <button
-                        key={r.facility.facility_id}
-                        onClick={() => handleLoadFromShortlist(r)}
+                        key={match.facility_id}
+                        onClick={() => handleLoadFromShortlist(match)}
                         className="rounded border border-hairline bg-obsidian px-2 py-0.5 font-mono text-[10px] text-ivory hover:border-champagne/60"
                       >
-                        {r.facility.provider_name.split(' ')[0]} ${Number(r.hourly).toFixed(2)}
+                        {match.provider_name.split(' ')[0]} ${match.pricing.usd_per_gpu_hour.toFixed(2)}
                       </button>
                     ))}
                 </div>
@@ -438,29 +453,29 @@ export default function ComparisonTCO() {
 
             <div className="lg:col-span-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <AttachToggle
-                checked={swarajCloud}
-                onChange={setSwarajCloud}
+                checked={brokerageDesk.swarajCloud}
+                onChange={(v) => updateBrokerageDesk({ swarajCloud: v })}
                 title="SWARAJ Portable Cloud"
                 pct="+8%"
                 desc="Multi-cloud orchestration"
               />
               <AttachToggle
-                checked={swarajBodhi}
-                onChange={setSwarajBodhi}
+                checked={brokerageDesk.swarajBodhi}
+                onChange={(v) => updateBrokerageDesk({ swarajBodhi: v })}
                 title="SWARAJ Bodhi AIOps"
                 pct="+5%"
                 desc="Observability & GPU healing"
               />
               <AttachToggle
-                checked={managedSec}
-                onChange={setManagedSec}
+                checked={brokerageDesk.managedSec}
+                onChange={(v) => updateBrokerageDesk({ managedSec: v })}
                 title="24×7 Managed Security"
                 pct="+4%"
                 desc="Hansa SIEM · Nandi PAM · Garuda"
               />
               <AttachToggle
-                checked={fxHedge}
-                onChange={setFxHedge}
+                checked={brokerageDesk.fxHedge}
+                onChange={(v) => updateBrokerageDesk({ fxHedge: v })}
                 title="INR FX Hedge Buffer"
                 pct="+3%"
                 desc="Long-term INR billing shield"
@@ -538,13 +553,13 @@ export default function ComparisonTCO() {
             onChange={(e) => setGpuLabel(e.target.value)}
             className="h-9 w-full rounded-lg border border-hairline bg-obsidian px-2.5 font-mono text-xs text-ivory"
           >
-            {['B300', 'GB300', 'B200', 'GB200', 'H200', 'H100 SXM', 'MI355X', 'MI350X', 'MI300X'].map((g) => (
+            {(GPU_OPTIONS.includes(gpuLabel) ? GPU_OPTIONS : [gpuLabel, ...GPU_OPTIONS]).map((g) => (
               <option key={g} value={g}>{g}</option>
             ))}
           </select>
         </div>
-        <SliderBox label="GPU Count" value={`${gpuCount} GPUs`} min={8} max={512} step={8} raw={gpuCount} onChange={setGpuCount} />
-        <SliderBox label="Contract Term" value={`${contractMonths} mo`} min={12} max={36} step={6} raw={contractMonths} onChange={setContractMonths} />
+        <SliderBox label="GPU Count" value={`${gpuCount.toLocaleString('en-US')} GPUs`} min={8} max={countMax} step={8} raw={gpuCount} onChange={setGpuCount} />
+        <SliderBox label="Contract Term" value={`${contractMonths} mo`} min={12} max={termMax} step={6} raw={contractMonths} onChange={setContractMonths} />
         <SliderBox label="Storage / Net Uplift" value={`+${storageNetPct}%`} min={0} max={30} step={2} raw={storageNetPct} onChange={setStorageNetPct} />
         <SliderBox label="ESDS Managed AIOps" value={`+${aiopsPct}%`} min={0} max={25} step={1} raw={aiopsPct} onChange={setAiopsPct} />
       </div>
@@ -553,16 +568,16 @@ export default function ComparisonTCO() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-elevated/70 px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-5">
           <span>
-            Envelope: <strong className="font-mono text-emerald-400">{clusterMw.toFixed(3)} MW</strong>
+            Envelope: <strong className="font-mono text-emerald-400">{visible ? `${visible.sizing.cluster_power_mw.toFixed(3)} MW` : '—'}</strong>
           </span>
           <span>
-            Turnkey CapEx: <strong className="font-mono text-champagne">{formatUsd(turnkeyCapex)}</strong>
+            Turnkey CapEx: <strong className="font-mono text-champagne">{turnkeyText(visible, 'turnkey_capex_usd')}</strong>
           </span>
           <span>
-            {contractMonths}-Mo Colo OpEx: <strong className="font-mono text-ivory">{formatUsd(turnkeyOpex)}</strong>
+            {contractMonths}-Mo Colo OpEx: <strong className="font-mono text-ivory">{turnkeyText(visible, 'turnkey_colocation_opex_usd')}</strong>
           </span>
           <span>
-            Total Build-to-Own: <strong className="font-mono text-ivory">{formatUsd(turnkeyTotal)}</strong>
+            Total Build-to-Own: <strong className="font-mono text-ivory">{turnkeyText(visible, 'turnkey_total_usd')}</strong>
           </span>
         </div>
         {delayCount > 0 && (
@@ -586,12 +601,42 @@ export default function ComparisonTCO() {
             Launch Client Brief Portal
           </button>
         </div>
-      ) : loading ? (
-        <div className="py-12 text-center text-xs text-muted">Loading shortlisted facility dossiers...</div>
+      ) : compareError ? (
+        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
+          Could not evaluate the shortlist: {compareError}
+        </div>
+      ) : !visible ? (
+        <div className="py-12 text-center text-xs text-muted">Evaluating shortlisted facilities...</div>
       ) : (
         <>
+          {unavailableIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+              <span>
+                No longer available and left out of this comparison: {unavailableIds.join(', ')}
+              </span>
+              <button
+                onClick={() => setShortlistIds(availableIds)}
+                className="rounded border border-amber-400 px-2 py-0.5 font-medium hover:bg-amber-100 dark:hover:bg-amber-500/20"
+              >
+                Remove from shortlist
+              </button>
+            </div>
+          )}
+          {deskMode === 'client' && showsClientRates && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-elevated/70 px-3 py-2 text-xs text-ivory">
+              <span>
+                Partner-live sites show the ESDS client rate from your Brokerage Desk settings, here and in the client BoQ.
+              </span>
+              <button
+                onClick={() => setClientRateEnabled(false)}
+                className="rounded border border-hairline px-2 py-0.5 font-medium text-muted hover:text-ivory"
+              >
+                Show Enterprise Quote instead
+              </button>
+            </div>
+          )}
           {/* Comparison Matrix */}
-          <div className="overflow-x-auto rounded-xl border border-hairline bg-panel">
+          <div className={`overflow-x-auto rounded-xl border border-hairline bg-panel ${loading ? 'opacity-60' : ''}`}>
             <table className="w-full min-w-[900px] text-left text-xs">
               <thead className="border-b border-hairline bg-elevated text-[10px] uppercase tracking-wider text-muted">
                 <tr>
@@ -599,22 +644,23 @@ export default function ComparisonTCO() {
                   <th className="px-3 py-2.5">Bucket</th>
                   <th className="px-3 py-2.5">Energized / Peak MW</th>
                   <th className="px-3 py-2.5">Fit Score</th>
-                  <th className="px-3 py-2.5">Clean Rate ({gpuLabel})</th>
+                  <th className="px-3 py-2.5">Rate ({visible.sizing.selected_gpu})</th>
                   <th className="px-3 py-2.5">Interconnect</th>
-                  <th className="px-3 py-2.5">{contractMonths}-Mo Rental</th>
+                  <th className="px-3 py-2.5">{visible.contract_months}-Mo Rental</th>
                   <th className="px-3 py-2.5">Monthly Delay Cost</th>
                   <th className="px-3 py-2.5"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline/70">
-                {computedRows.map((row) => {
-                  const bm = getBucketMeta(row.facility.supply_bucket);
+                {rows.map(({ match: m, in_brief_scope: inScope, client_rate_usd_hr: clientRate }) => {
+                  const bm = getBucketMeta(m.supply_bucket);
+                  const isLive = m.pricing.price_source === 'partner_verified_live';
                   return (
-                    <tr key={row.facility.facility_id} className="hover:bg-elevated/40">
+                    <tr key={m.facility_id} className="hover:bg-elevated/40">
                       <td className="px-3 py-2.5">
-                        <div className="font-semibold text-ivory">{row.facility.site_name}</div>
+                        <div className="font-semibold text-ivory">{m.site_name}</div>
                         <div className="text-[10px] text-muted">
-                          {row.facility.provider_name} · {row.facility.country} · <span className="font-mono">{row.facility.coord_precision}</span>
+                          {m.provider_name} · {m.country} · <span className="font-mono">{m.coord_precision}</span>
                         </div>
                       </td>
                       <td className="px-3 py-2.5">
@@ -623,42 +669,50 @@ export default function ComparisonTCO() {
                         </span>
                       </td>
                       <td className="px-3 py-2.5 font-mono tabular-nums text-ivory">
-                        <span className={row.facility.energized_mw === 0 ? 'text-amber-400' : 'text-emerald-400'}>
-                          {formatMw(row.facility.energized_mw)}
+                        <span className={m.energized_mw === 0 ? 'text-amber-400' : 'text-emerald-400'}>
+                          {formatMw(m.energized_mw)}
                         </span>
-                        <span className="text-muted"> / {formatMw(row.facility.peak_planned_mw)}</span>
+                        <span className="text-muted"> / {formatMw(m.peak_planned_mw)}</span>
                       </td>
                       <td className="px-3 py-2.5 font-mono font-bold text-champagne tabular-nums">
-                        {row.matchObj ? row.matchObj.fit_score.toFixed(1) : '—'}
+                        {m.fit_score.toFixed(1)}
+                        {activeMatch && !inScope && (
+                          <div className="font-sans text-[10px] font-normal text-amber-700 dark:text-amber-300">
+                            Outside brief filters
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-2.5 font-mono tabular-nums text-ivory">
-                        {row.hourly != null ? (
+                        {m.pricing.usd_per_gpu_hour != null ? (
                           <div>
-                            <div className="font-semibold text-champagne">{formatRate(row.hourly)}</div>
+                            <div className="font-semibold text-champagne">{formatRate(m.pricing.usd_per_gpu_hour)}</div>
                             <div className="text-[10px] text-muted">
-                              {COMMITMENT_LABELS[row.chosen?.commitment_tier] || row.chosen?.commitment_tier}
+                              {COMMITMENT_LABELS[m.pricing.commitment_tier] || m.pricing.commitment_tier}
+                              {isLive && ' · partner wholesale'}
+                              {m.pricing.price_source === 'esds_client_rate' && ' · ESDS client rate'}
                             </div>
+                            {isLive && clientRate != null && (
+                              <div className="text-[10px] text-muted">Client rate {formatRate(clientRate)}</div>
+                            )}
                           </div>
                         ) : (
                           <span className="text-muted">Enterprise Quote</span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-muted">
-                        {formatInterconnect(row.chosen?.interconnect)}
-                      </td>
+                      <td className="px-3 py-2.5 text-muted">{formatInterconnect(m.pricing.interconnect)}</td>
                       <td className="px-3 py-2.5 font-mono tabular-nums text-ivory">
-                        {row.reservedTotalM > 0 ? `$${row.reservedTotalM.toFixed(2)}M` : 'Enterprise Quote'}
+                        {formatUsd(m.tco.total_rental_usd, true)}
                       </td>
                       <td className="px-3 py-2.5 font-mono tabular-nums">
-                        {row.isDelayRisk ? (
-                          <span className="text-amber-400">{formatUsd(row.delayMonthly)}/mo</span>
+                        {m.tco.delay_risk_active ? (
+                          <span className="text-amber-400">{formatUsd(m.tco.cost_of_delay_monthly_usd)}/mo</span>
                         ) : (
                           <span className="text-emerald-400">Ready</span>
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-right">
                         <button
-                          onClick={() => toggleShortlist(row.facility.facility_id)}
+                          onClick={() => toggleShortlist(m.facility_id)}
                           className="rounded border border-hairline p-1.5 text-muted hover:text-red-400"
                           title="Remove from shortlist"
                         >
@@ -716,15 +770,17 @@ export default function ComparisonTCO() {
 
       {/* Blind RFQ Deal Room */}
       <BlindRFQDealRoom
-        shortlistIds={shortlistIds}
-        gpuLabel={gpuLabel}
-        gpuCount={gpuCount}
-        contractMonths={contractMonths}
-        timelineWeeks={13}
-        complianceRequired={['RBI', 'MeitY', 'India_Data_Residency']}
+        shortlistIds={availableIds}
+        briefFields={briefFields}
+        requiresFabric={visible?.sizing.requires_high_speed_fabric ?? true}
       />
     </div>
   );
+}
+
+function turnkeyText(comparison, field) {
+  if (!comparison) return '—';
+  return comparison[field] != null ? formatUsd(comparison[field]) : 'Undisclosed';
 }
 
 function AttachToggle({ checked, onChange, title, pct, desc }) {

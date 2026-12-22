@@ -6,15 +6,13 @@ import os
 from contextlib import asynccontextmanager
 from typing import Any, AsyncGenerator
 
-from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.db import ATLAS_DB_PATH, STATE_DB_PATH, get_atlas_conn, get_state_conn, init_state_db
+from backend import db  # first: loads .env before any other backend module
+from backend.db import ATLAS_DB_PATH, get_atlas_conn, get_state_conn, init_state_db
 from backend.pricing_ml import get_pricing_evaluator
 from backend.routers import analytics_routes, deal_routes, map_routes, match_routes, partner_routes
-
-load_dotenv()
 
 
 @asynccontextmanager
@@ -52,6 +50,7 @@ app.add_middleware(
 
 app.include_router(map_routes.router)
 app.include_router(match_routes.router)
+app.include_router(match_routes.compare_router)
 app.include_router(deal_routes.router)
 app.include_router(partner_routes.router)
 app.include_router(analytics_routes.router)
@@ -89,7 +88,7 @@ def health_check() -> dict[str, Any]:
     return {
         "status": "ok",
         "atlas_db": {"path": str(ATLAS_DB_PATH), "mode": "read_only", "counts": atlas_counts},
-        "state_db": {"path": str(STATE_DB_PATH), "mode": "read_write", "counts": state_counts},
+        "state_db": {"path": str(db.STATE_DB_PATH), "mode": "read_write", "counts": state_counts},
         "pricing_ml": {
             "training_rows": ml_stats["training_rows"],
             "imputed_row_count": ml_stats["imputed_row_count"],

@@ -14,7 +14,7 @@ import openpyxl
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.db import ATLAS_DB_PATH, STATE_DB_PATH, get_state_conn, init_state_db
+from backend.db import ATLAS_DB_PATH, get_state_conn
 from backend.engine import compute_brokerage_margin
 from backend.main import app
 from backend.pricing_ml import get_pricing_evaluator
@@ -31,14 +31,8 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-@pytest.fixture(autouse=True)
-def _ensure_state_db():
-    init_state_db(seed=True)
-    yield
-
-
 def _cleanup_submission_and_overlay(sub_ids: list[str], overlay_ids: list[str]) -> None:
-    with get_state_conn(STATE_DB_PATH) as conn:
+    with get_state_conn() as conn:
         for oid in overlay_ids:
             conn.execute("DELETE FROM live_facility_overlays WHERE overlay_id = ?", (oid,))
         for sid in sub_ids:
@@ -47,7 +41,7 @@ def _cleanup_submission_and_overlay(sub_ids: list[str], overlay_ids: list[str]) 
 
 
 def _cleanup_rfq(rfq_id: str) -> None:
-    with get_state_conn(STATE_DB_PATH) as conn:
+    with get_state_conn() as conn:
         conn.execute("DELETE FROM rfq_packs WHERE rfq_id = ?", (rfq_id,))
 
 
@@ -230,13 +224,14 @@ def test_rfq_quote_attaches_fair_price_eval() -> None:
             },
         )
         assert qr.status_code == 200
-        assert qr.json()["fair_price_eval"]["verdict"] == "Strong Deal"
-        assert qr.json()["fair_price_eval"]["gpu_label"] == "B300"
+        # The supplier sees only their own submission; the verdict is internal (F-09)
+        assert "fair_price_eval" not in qr.text
 
         det = client.get(f"/api/rfq/{rfq_id}")
         assert det.status_code == 200
         eval_obj = det.json()["dispatches"][0]["fair_price_eval"]
         assert eval_obj["verdict"] == "Strong Deal"
+        assert eval_obj["gpu_label"] == "B300"
         assert eval_obj["commitment_tier"] == "reserved_3yr_plus"
     finally:
         if rfq_id:
@@ -357,7 +352,7 @@ def test_claim_existing_pin_repeat_upsert_and_engine_boost() -> None:
             },
         ).json()
         # Clean up brief created by match
-        with get_state_conn(STATE_DB_PATH) as conn:
+        with get_state_conn() as conn:
             conn.execute("DELETE FROM client_briefs WHERE brief_id = ?", (mr["brief_id"],))
         ind3_match = next(m for m in mr["matches"] if m["facility_id"] == "IND_003")
         assert ind3_match["has_live_overlay"] is True
@@ -391,7 +386,7 @@ def test_claim_existing_pin_repeat_upsert_and_engine_boost() -> None:
         assert a2.status_code == 200
         ovl_ids.append(a2.json()["overlay"]["overlay_id"])
 
-        dos2 = client.get("/api/facilities/IND_003").json()
+        dos2 = client.get("/api/facilities/IND_003?include_wholesale=true").json()
         assert dos2["live_overlay"]["submission_id"] == sub2
         assert dos2["live_overlay"]["available_gpu_count"] == 256
         assert dos2["live_overlay"]["wholesale_usd_hr"] == 4.50

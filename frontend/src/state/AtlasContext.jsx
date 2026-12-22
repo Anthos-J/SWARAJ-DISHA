@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
+import { DEFAULT_BROKERAGE_DESK } from '../utils/brokerage';
 
 const AtlasContext = createContext(null);
 const SHORTLIST_STORAGE_KEY = 'esds_atlas_shortlist_v1';
@@ -68,6 +69,31 @@ export function AtlasProvider({ children }) {
   const [activeRfqId, setActiveRfqId] = useState(null);
   const [pendingSubmissionsCount, setPendingSubmissionsCount] = useState(0);
   const [brokerageSeedRate, setBrokerageSeedRate] = useState(null);
+
+  // 'client' hides partner wholesale rates everywhere; 'brokerage' is the internal desk.
+  const [deskMode, setDeskModeState] = useState('client');
+  const [brokerageDesk, setBrokerageDesk] = useState(DEFAULT_BROKERAGE_DESK);
+  // True once the desk has been opened: client view then shows the ESDS client rate for
+  // partner-live sites instead of "Enterprise Quote" (decision D1).
+  const [clientRateEnabled, setClientRateEnabled] = useState(false);
+
+  const setDeskMode = useCallback((mode) => {
+    setDeskModeState(mode);
+    if (mode === 'brokerage') setClientRateEnabled(true);
+  }, []);
+  const updateBrokerageDesk = useCallback((changes) => {
+    setBrokerageDesk((prev) => ({ ...prev, ...changes }));
+  }, []);
+
+  useEffect(() => {
+    api
+      .getBrokerageDefaults()
+      .then((res) =>
+        setBrokerageDesk((prev) => (prev.fxEdited ? prev : { ...prev, fxRate: String(res.fx_usd_to_inr) }))
+      )
+      .catch(() => {});
+  }, []);
+
   const [attribution, setAttribution] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -242,6 +268,12 @@ export function AtlasProvider({ children }) {
       refreshMap,
       brokerageSeedRate,
       setBrokerageSeedRate,
+      deskMode,
+      setDeskMode,
+      brokerageDesk,
+      updateBrokerageDesk,
+      clientRateEnabled,
+      setClientRateEnabled,
       attribution,
       toast,
       showToast,
@@ -274,6 +306,11 @@ export function AtlasProvider({ children }) {
       refreshPendingSubmissions,
       refreshMap,
       brokerageSeedRate,
+      deskMode,
+      setDeskMode,
+      brokerageDesk,
+      updateBrokerageDesk,
+      clientRateEnabled,
       attribution,
       toast,
       showToast,

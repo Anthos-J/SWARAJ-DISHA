@@ -9,6 +9,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAtlas } from '../state/AtlasContext';
+import { clientRateFromWholesale } from '../utils/brokerage';
 import { formatRate, formatUsd, getBucketMeta } from '../utils/formatters';
 
 export default function MatchResultsRail() {
@@ -19,11 +20,22 @@ export default function MatchResultsRail() {
     clearMatchMode,
     focusFacility,
     loadTopMatchesIntoShortlist,
+    deskMode,
+    brokerageDesk,
+    clientRateEnabled,
   } = useAtlas();
 
   if (!activeMatch || !matchRailOpen) return null;
 
-  const { sizing, matches, split_plan, tco_summary } = activeMatch;
+  const { sizing, matches, split_plan, tco_summary, parser } = activeMatch;
+
+  // Partner wholesale rates appear only in the internal Brokerage Desk view (decision D1)
+  const displayRate = ({ pricing }) => {
+    if (pricing.price_source !== 'partner_verified_live') return formatRate(pricing.usd_per_gpu_hour);
+    if (deskMode === 'brokerage') return `${formatRate(pricing.usd_per_gpu_hour)} wholesale`;
+    if (clientRateEnabled) return formatRate(clientRateFromWholesale(pricing.usd_per_gpu_hour, brokerageDesk));
+    return 'Enterprise Quote';
+  };
 
   return (
     <aside className="fixed bottom-8 left-0 top-14 z-30 flex w-full max-w-[400px] flex-col border-r border-hairline bg-panel/96 shadow-panel backdrop-blur-lg">
@@ -61,6 +73,11 @@ export default function MatchResultsRail() {
         {sizing.physics_alias_note && (
           <div className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200">
             {sizing.physics_alias_note}
+          </div>
+        )}
+        {parser && (
+          <div className="text-[10px] text-muted">
+            Brief read by: <span className="text-ivory">{parser}</span>
           </div>
         )}
         <div className="flex gap-2">
@@ -174,7 +191,7 @@ export default function MatchResultsRail() {
                   <div className="text-xs font-semibold text-ivory leading-snug">{m.site_name}</div>
                   <div className="text-[10px] text-muted">
                     {m.provider_name} · {m.country} ·{' '}
-                    <span className="font-mono text-champagne">{formatRate(m.pricing.usd_per_gpu_hour)}</span>
+                    <span className="font-mono text-champagne">{displayRate(m)}</span>
                   </div>
                 </div>
                 <div className="shrink-0 text-right">

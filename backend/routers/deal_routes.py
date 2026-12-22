@@ -8,12 +8,14 @@ so '/list' is never captured as an rfq_id path parameter.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
+from backend.config import get_fx_rate
 from backend.db import (
     get_atlas_conn,
     get_state_conn,
@@ -28,11 +30,12 @@ from backend.engine import (
     load_chip_specs,
     size_workload,
 )
-from backend.exporter import generate_boq_workbook
+from backend.exporter import InvalidShortlistError, generate_boq_workbook
 from backend.pricing_ml import get_pricing_evaluator, normalize_commitment_tier
 from backend.schemas import (
     BOQExportRequest,
     BenchmarkCreate,
+    BrokerageDefaults,
     BrokerageSimulationRequest,
     BrokerageSimulationResult,
     ClientBriefInput,
@@ -44,6 +47,86 @@ from backend.schemas import (
 )
 
 router = APIRouter(prefix="/api", tags=["deals"])
+
+# The only parts of an RFQ spec a supplier may see. Anything not listed stays internal,
+# including `internal_notes` and the unsafe `notes` field stored by older RFQs.
+SUPPLIER_SPEC_FIELDS: tuple[str, ...] = (
+    "anonymized_code",
+    "is_confidential",
+    "gpu_label",
+    "gpu_count",
+    "cluster_power_mw",
+    "pue_overhead_multiplier",
+    "contract_months",
+    "timeline_weeks",
+    "compliance_required",
+    "residency_country",
+    "ownership_mode",
+    "requires_high_speed_fabric",
+    "supplier_notes",
+    "mandatory_rfq_checklist",
+)
+
+# Words that appear in client names but do not identify a client
+GENERIC_NAME_WORDS: frozenset[str] = frozenset(
+    """
+    advanced agency bank bfsi capital cloud company confidential conglomerate corp corporation
+    data digital enterprise enterprises finance financial global government group holdings india
+    indian industrial industries insurance international labs limited ministry multilingual
+    national private prospect public research sector services software solutions state
+    systems technologies technology tier tier-1 university client customer
+    """.split()
+)
+
+
+def _client_words_in_notes(notes: str | None, client_names: list[str | None]) -> list[str]:
+    """Return client names, or identifying words from them, that appear in supplier notes."""
+    if not notes or not notes.strip():
+        return []
+    found: list[str] = []
+    for name in client_names:
+        if not name or not name.strip():
+            continue
+        words = [
+            w
+            for w in re.findall(r"[^\W_][\w&.-]*", name)
+            if len(w) >= 3 and w.lower().strip(".-") not in GENERIC_NAME_WORDS
+        ]
+        for term in [name.strip(), *words]:
+            pattern = rf"(?<!\w){re.escape(term)}(?!\w)"
+            if term not in found and re.search(pattern, notes, re.IGNORECASE):
+                found.append(term)
+    return found
+
+
+def _supplier_quote_view(disp: dict[str, Any]) -> dict[str, Any]:
+    """The supplier's own submission, with no benchmark or internal reference."""
+    return {
+        k: disp[k]
+        for k in (
+            "quoted_usd_hr",
+            "commitment_offered",
+            "handover_weeks",
+            "sla_uptime_pct",
+            "spare_node_pct",
+            "interconnect_confirmed",
+            "vendor_notes",
+            "updated_at",
+        )
+    }
+
+
+def _load_open_dispatch(conn: Any, token: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return the dispatch and its RFQ pack, or raise 404 (bad token) / 410 (RFQ closed)."""
+    disp = conn.execute("SELECT * FROM rfq_dispatches WHERE token = ?", (token,)).fetchone()
+    if not disp:
+        raise HTTPException(status_code=404, detail="Invalid or expired RFQ vendor token.")
+    pack = conn.execute("SELECT * FROM rfq_packs WHERE rfq_id = ?", (disp["rfq_id"],)).fetchone()
+    if pack["status"] == "closed":
+        raise HTTPException(
+            status_code=410, detail="This RFQ is closed and no longer accepts quotes."
+        )
+    return dict(disp), dict(pack)
 
 
 def _safe_eval_dispatch(
@@ -57,7 +140,7 @@ def _safe_eval_dispatch(
         return None
     gpu_label = str(spec_snapshot.get("gpu_label") or "B300")
     fac_meta = fac_lookup.get(str(disp.get("facility_id") or ""), {})
-    supply_bucket = str(fac_meta.get("supply_bucket") or "neocloud")
+    supply_bucket = str(disp.get("supply_bucket") or fac_meta.get("supply_bucket") or "neocloud")
     tier = normalize_commitment_tier(disp.get("commitment_offered"))
     interconnect = str(disp.get("interconnect_confirmed") or "unverified_confirm_rfq")
     return get_pricing_evaluator().evaluate_quote(
@@ -94,6 +177,12 @@ def get_pricing_model_stats() -> PricingModelStats:
 def simulate_brokerage_margin(req: BrokerageSimulationRequest) -> BrokerageSimulationResult:
     """Compute ESDS brokerage margin, SWARAJ attach uplift, client contract & true GM%."""
     return compute_brokerage_margin(req)
+
+
+@router.get("/brokerage/defaults", response_model=BrokerageDefaults)
+def get_brokerage_defaults() -> BrokerageDefaults:
+    """Return the configured planning FX rate, so the desk opens with the same rate as Demand Radar."""
+    return BrokerageDefaults(fx_usd_to_inr=get_fx_rate())
 
 
 @router.get("/rfq/list")
@@ -137,19 +226,12 @@ def list_rfq_packs() -> dict[str, Any]:
 def get_vendor_rfq_by_token(token: str) -> dict[str, Any]:
     """Tokenized anonymized RFQ view for external suppliers (hides client name if confidential)."""
     with get_state_conn() as conn:
-        disp = conn.execute(
-            "SELECT * FROM rfq_dispatches WHERE token = ?", (token,)
-        ).fetchone()
-        if not disp:
-            raise HTTPException(status_code=404, detail="Invalid or expired RFQ vendor token.")
-        pack = conn.execute(
-            "SELECT * FROM rfq_packs WHERE rfq_id = ?", (disp["rfq_id"],)
-        ).fetchone()
+        disp, pack = _load_open_dispatch(conn, token)
 
     spec_snap = json.loads(pack["spec_snapshot_json"])
     is_conf = bool(spec_snap.get("is_confidential", True))
     # Mask end-client identity strictly when confidential
-    public_spec = dict(spec_snap)
+    public_spec = {k: spec_snap[k] for k in SUPPLIER_SPEC_FIELDS if k in spec_snap}
     if is_conf:
         public_spec["client_label"] = f"CONFIDENTIAL — Managed via ESDS Gateway ({pack['anonymized_code']})"
     else:
@@ -157,7 +239,6 @@ def get_vendor_rfq_by_token(token: str) -> dict[str, Any]:
 
     return {
         "dispatch_id": disp["dispatch_id"],
-        "rfq_id": disp["rfq_id"],
         "anonymized_code": pack["anonymized_code"],
         "provider_name": disp["provider_name"],
         "facility_id": disp["facility_id"],
@@ -165,32 +246,21 @@ def get_vendor_rfq_by_token(token: str) -> dict[str, Any]:
         "is_confidential": is_conf,
         "spec_snapshot": public_spec,
         "existing_quote": (
-            {
-                "quoted_usd_hr": disp["quoted_usd_hr"],
-                "commitment_offered": disp["commitment_offered"],
-                "handover_weeks": disp["handover_weeks"],
-                "sla_uptime_pct": disp["sla_uptime_pct"],
-                "spare_node_pct": disp["spare_node_pct"],
-                "interconnect_confirmed": disp["interconnect_confirmed"],
-                "vendor_notes": disp["vendor_notes"],
-                "updated_at": disp["updated_at"],
-            }
-            if disp["quoted_usd_hr"] is not None
-            else None
+            _supplier_quote_view(disp) if disp["quoted_usd_hr"] is not None else None
         ),
     }
 
 
 @router.post("/rfq/token/{token}/quote")
 def submit_vendor_quote(token: str, payload: VendorQuoteSubmit) -> dict[str, Any]:
-    """Persist binding vendor quote submission immediately into app_state.db."""
+    """Persist binding vendor quote submission immediately into app_state.db.
+
+    The response repeats only what the supplier sent. ESDS's fair-market verdict and
+    benchmark stay on the internal RFQ detail route (decision D3).
+    """
     now = utc_now_iso()
     with get_state_conn() as conn:
-        disp = conn.execute(
-            "SELECT * FROM rfq_dispatches WHERE token = ?", (token,)
-        ).fetchone()
-        if not disp:
-            raise HTTPException(status_code=404, detail="Invalid or expired RFQ vendor token.")
+        _load_open_dispatch(conn, token)
 
         conn.execute(
             """
@@ -221,21 +291,16 @@ def submit_vendor_quote(token: str, payload: VendorQuoteSubmit) -> dict[str, Any
         updated = dict(
             conn.execute("SELECT * FROM rfq_dispatches WHERE token = ?", (token,)).fetchone()
         )
-        pack = conn.execute(
-            "SELECT spec_snapshot_json FROM rfq_packs WHERE rfq_id = ?", (updated["rfq_id"],)
-        ).fetchone()
-        spec_snap = json.loads(pack["spec_snapshot_json"]) if pack else {}
-
-    with get_atlas_conn() as aconn, get_state_conn() as sconn:
-        fac_lookup = {
-            str(f["facility_id"]): f for f in load_merged_facilities(aconn, sconn)
-        }
-    updated["fair_price_eval"] = _safe_eval_dispatch(updated, spec_snap, fac_lookup)
 
     return {
         "message": "Binding quote submitted to ESDS Blind RFQ Deal Room.",
-        "dispatch": updated,
-        "fair_price_eval": updated["fair_price_eval"],
+        "dispatch": {
+            "dispatch_id": updated["dispatch_id"],
+            "facility_id": updated["facility_id"],
+            "provider_name": updated["provider_name"],
+            "status": updated["status"],
+            **_supplier_quote_view(updated),
+        },
     }
 
 
@@ -246,9 +311,11 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
         fac_map = {
             str(r["facility_id"]): r for r in load_merged_facilities(conn, state_conn)
         }
-    ordered = [fac_map[fid] for fid in req.facility_ids if fid in fac_map]
-    if not ordered:
-        raise HTTPException(status_code=400, detail="No valid facility_ids supplied.")
+    requested_ids = list(dict.fromkeys(req.facility_ids))
+    unknown = [fid for fid in requested_ids if fid not in fac_map]
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"Unknown facility_ids: {', '.join(unknown)}")
+    ordered = [fac_map[fid] for fid in requested_ids]
 
     # Never allow captive_intel inside a Blind RFQ dispatch
     if any(f["supply_bucket"] == "captive_intel" for f in ordered):
@@ -271,15 +338,30 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
     now = utc_now_iso()
     rfq_id = new_id("RFQ")
     with get_state_conn() as conn:
-        anon_code = next_rfq_code(conn)
         # Validate brief_id FK if supplied
         valid_brief_id = None
+        brief_client_name = None
         if req.brief_id:
             hit = conn.execute(
-                "SELECT brief_id FROM client_briefs WHERE brief_id = ?", (req.brief_id,)
+                "SELECT brief_id, client_name FROM client_briefs WHERE brief_id = ?", (req.brief_id,)
             ).fetchone()
             if hit:
                 valid_brief_id = req.brief_id
+                brief_client_name = str(hit["client_name"])
+
+        # Warn before a blind RFQ carries the client's name in the text suppliers read
+        if req.is_confidential and not req.acknowledge_name_warning:
+            named = _client_words_in_notes(req.supplier_notes, [req.client_label, brief_client_name])
+            if named:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Supplier notes mention the client ({', '.join(named)}). Every invited "
+                        "supplier would see this. Edit the notes, or confirm to send anyway."
+                    ),
+                )
+
+        anon_code = next_rfq_code(conn)
 
         spec_snapshot = {
             "anonymized_code": anon_code,
@@ -297,7 +379,10 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
             "timeline_weeks": req.timeline_weeks,
             "compliance_required": req.compliance_required,
             "requires_high_speed_fabric": req.requires_high_speed_fabric,
-            "notes": req.notes,
+            "residency_country": req.residency_country,
+            "ownership_mode": req.ownership_mode,
+            "supplier_notes": (req.supplier_notes or "").strip() or None,
+            "internal_notes": (req.internal_notes or "").strip() or None,
             "mandatory_rfq_checklist": [
                 "Confirm exact interconnect fabric (InfiniBand NDR/XDR, Spectrum-X RoCEv2, or NVLink domain).",
                 "Confirm energized MW availability and binding handover SLA weeks.",
@@ -322,8 +407,8 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
                 """
                 INSERT INTO rfq_dispatches (
                     dispatch_id, rfq_id, token, facility_id, provider_id, provider_name,
-                    status, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
+                    status, updated_at, site_name, country, supply_bucket
+                ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
                 """,
                 (
                     dispatch_id,
@@ -333,6 +418,9 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
                     fac["provider_id"],
                     fac["provider_name"],
                     now,
+                    fac["site_name"],
+                    fac["country"],
+                    fac["supply_bucket"],
                 ),
             )
             dispatches.append(
@@ -363,7 +451,18 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
     }
 
 
-# ── Parameterized /{rfq_id} route registered AFTER /list and /token/{token} ──
+# ── Parameterized /{rfq_id} routes registered AFTER /list and /token/{token} ──
+
+
+@router.post("/rfq/{rfq_id}/close")
+def close_rfq(rfq_id: str) -> dict[str, Any]:
+    """Close an RFQ. Every supplier link stops working; quotes already received are kept."""
+    with get_state_conn() as conn:
+        hit = conn.execute("SELECT rfq_id FROM rfq_packs WHERE rfq_id = ?", (rfq_id,)).fetchone()
+        if not hit:
+            raise HTTPException(status_code=404, detail=f"RFQ pack '{rfq_id}' not found.")
+        conn.execute("UPDATE rfq_packs SET status = 'closed' WHERE rfq_id = ?", (rfq_id,))
+    return {"rfq_id": rfq_id, "status": "closed"}
 
 
 @router.get("/rfq/{rfq_id}")
@@ -391,7 +490,8 @@ def get_rfq_detail(rfq_id: str) -> dict[str, Any]:
             ).fetchall()
         ]
 
-    # Enrich site_name / country / supply_bucket from merged atlas.db + live overlays
+    # Site details were saved when the RFQ was sent. Only RFQs from before that change fall
+    # back to the current facility data.
     with get_atlas_conn() as aconn, get_state_conn() as sconn:
         fac_lookup = {
             str(r["facility_id"]): r for r in load_merged_facilities(aconn, sconn)
@@ -400,9 +500,9 @@ def get_rfq_detail(rfq_id: str) -> dict[str, Any]:
     spec_snap = json.loads(pack["spec_snapshot_json"])
     for d in dispatches:
         meta = fac_lookup.get(d["facility_id"], {})
-        d["site_name"] = meta.get("site_name", d["facility_id"])
-        d["supply_bucket"] = meta.get("supply_bucket", "neocloud")
-        d["country"] = meta.get("country", "")
+        d["site_name"] = d["site_name"] or meta.get("site_name", d["facility_id"])
+        d["supply_bucket"] = d["supply_bucket"] or meta.get("supply_bucket", "neocloud")
+        d["country"] = d["country"] or meta.get("country", "")
         d["quote_path"] = f"/vendor-quote/{d['token']}"
         d["fair_price_eval"] = _safe_eval_dispatch(d, spec_snap, fac_lookup)
 
@@ -469,8 +569,12 @@ def record_pilot_benchmark(payload: BenchmarkCreate) -> dict[str, Any]:
 @router.post("/export/boq")
 def export_boq_xlsx(req: BOQExportRequest) -> StreamingResponse:
     """Stream styled 3-sheet .xlsx Commercial BoQ workbook."""
-    xlsx_bytes = generate_boq_workbook(req)
-    safe_code = (req.anonymized_code or "ESDS_AI_Factory_BoQ").replace(" ", "_")
+    try:
+        xlsx_bytes = generate_boq_workbook(req)
+    except InvalidShortlistError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # The code goes into an HTTP header, so keep only filename-safe ASCII characters
+    safe_code = re.sub(r"[^A-Za-z0-9._-]+", "_", req.anonymized_code or "") or "ESDS_AI_Factory_BoQ"
     filename = f"{safe_code}.xlsx"
     return StreamingResponse(
         iter([xlsx_bytes]),

@@ -3,17 +3,15 @@
 from __future__ import annotations
 
 import json
-import os
 from collections import defaultdict
 from typing import Any
 
 from fastapi import APIRouter
 
+from backend.config import get_fx_rate
 from backend.db import get_atlas_conn, get_state_conn, load_merged_facilities
 
 router = APIRouter(prefix="/api", tags=["analytics"])
-
-USD_TO_INR_RATE = float(os.getenv("USD_TO_INR_RATE", "85.0"))
 
 
 @router.get("/analytics/demand-radar")
@@ -216,7 +214,8 @@ def get_demand_radar() -> dict[str, Any]:
         }
     )
 
-    total_pipeline_inr_cr = (total_pipeline_usd * USD_TO_INR_RATE) / 10_000_000.0
+    fx_rate = get_fx_rate()
+    total_pipeline_inr_cr = (total_pipeline_usd * fx_rate) / 10_000_000.0
 
     return {
         "kpis": {
@@ -225,7 +224,7 @@ def get_demand_radar() -> dict[str, Any]:
             "total_mw_demanded": round(total_mw_demanded, 3),
             "total_pipeline_usd": round(total_pipeline_usd, 2),
             "total_pipeline_inr_cr": round(total_pipeline_inr_cr, 2),
-            "usd_to_inr_rate": USD_TO_INR_RATE,
+            "usd_to_inr_rate": fx_rate,
             "active_rfqs": int(rfq_count),
             "quotes_received": int(quoted_count),
             "split_triggered_briefs": split_triggered_count,

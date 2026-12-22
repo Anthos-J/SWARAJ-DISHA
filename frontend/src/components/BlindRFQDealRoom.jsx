@@ -9,17 +9,21 @@ import {
   Info,
   Lock,
   Send,
+  XCircle,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAtlas } from '../state/AtlasContext';
-import { formatRate } from '../utils/formatters';
+import { formatInterconnect, formatRate } from '../utils/formatters';
 
-export default function BlindRFQDealRoom({ shortlistIds, gpuLabel, gpuCount, contractMonths, timelineWeeks, complianceRequired }) {
+export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFabric }) {
   const { activeRfqId, setActiveRfqId, activeMatch, setBrokerageSeedRate, showToast } = useAtlas();
   const [rfqList, setRfqList] = useState([]);
   const [rfqDetail, setRfqDetail] = useState(null);
   const [subTab, setSubTab] = useState('quotes'); // 'quotes' | 'goodput'
   const [busy, setBusy] = useState(false);
+  const [supplierNotes, setSupplierNotes] = useState('');
+  const [internalNotes, setInternalNotes] = useState('');
+  const [nameWarning, setNameWarning] = useState(null);
 
   const [benchForm, setBenchForm] = useState({
     provider_id: '',
@@ -65,32 +69,54 @@ export default function BlindRFQDealRoom({ shortlistIds, gpuLabel, gpuCount, con
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRfqId]);
 
-  const handleDispatch = async () => {
+  const handleDispatch = async (acknowledgeNameWarning = false) => {
     if (!shortlistIds.length) {
       showToast('Shortlist at least 1 facility before dispatching a Blind RFQ.', 'warn');
       return;
     }
     setBusy(true);
+    setNameWarning(null);
     try {
       const created = await api.createRFQ({
-        brief_id: activeMatch?.brief_id || null,
+        brief_id: briefFields.brief_id,
         facility_ids: shortlistIds,
         client_label: activeMatch?.client_name || 'Enterprise AI Prospect',
-        is_confidential: activeMatch?.is_confidential ?? true,
-        gpu_label: gpuLabel,
-        gpu_count: gpuCount,
-        contract_months: contractMonths,
-        timeline_weeks: timelineWeeks,
-        compliance_required: complianceRequired,
+        is_confidential: briefFields.is_confidential,
+        gpu_label: briefFields.gpu_label,
+        gpu_count: briefFields.gpu_count,
+        contract_months: briefFields.contract_months,
+        timeline_weeks: briefFields.timeline_weeks,
+        compliance_required: briefFields.compliance_required,
+        residency_country: briefFields.residency_country,
+        ownership_mode: briefFields.ownership_mode,
+        requires_high_speed_fabric: requiresFabric,
+        supplier_notes: supplierNotes.trim() || null,
+        internal_notes: internalNotes.trim() || null,
+        acknowledge_name_warning: acknowledgeNameWarning,
       });
+      setSupplierNotes('');
+      setInternalNotes('');
       setActiveRfqId(created.rfq_id);
       setRfqDetail(created);
       await refreshList();
       showToast(`Dispatched Blind RFQ ${created.anonymized_code} (${created.dispatches.length} links)`, 'success');
     } catch (err) {
-      showToast(err.message, 'warn');
+      if (err.status === 409) setNameWarning(err.message);
+      else showToast(err.message, 'warn');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleCloseRfq = async () => {
+    if (!rfqDetail) return;
+    if (!window.confirm(`Close ${rfqDetail.anonymized_code}? Every supplier link stops working. This cannot be undone.`)) return;
+    try {
+      await api.closeRFQ(rfqDetail.rfq_id);
+      await Promise.all([refreshDetail(rfqDetail.rfq_id), refreshList()]);
+      showToast(`Closed ${rfqDetail.anonymized_code}. Supplier links no longer work.`, 'success');
+    } catch (err) {
+      showToast(err.message, 'warn');
     }
   };
 
@@ -141,14 +167,14 @@ export default function BlindRFQDealRoom({ shortlistIds, gpuLabel, gpuCount, con
             >
               {rfqList.map((r) => (
                 <option key={r.rfq_id} value={r.rfq_id}>
-                  {r.anonymized_code} ({r.quoted_count}/{r.dispatch_count} quoted)
+                  {r.anonymized_code} ({r.quoted_count}/{r.dispatch_count} quoted{r.status === 'closed' ? ', closed' : ''})
                 </option>
               ))}
             </select>
           )}
           <button
             disabled={busy || !shortlistIds.length}
-            onClick={handleDispatch}
+            onClick={() => handleDispatch(false)}
             className="flex h-9 items-center gap-1.5 rounded-lg bg-ctaBg px-4 text-xs font-semibold text-ctaFg hover:opacity-90 disabled:opacity-50 shadow-glow"
           >
             <Send className="h-3.5 w-3.5" />
@@ -157,6 +183,46 @@ export default function BlindRFQDealRoom({ shortlistIds, gpuLabel, gpuCount, con
         </div>
       </div>
 
+      {/* Notes for the next RFQ */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <label className="space-y-1">
+          <span className="text-[11px] font-medium text-muted">Supplier notes (every invited supplier sees these)</span>
+          <textarea
+            rows={2}
+            maxLength={2000}
+            value={supplierNotes}
+            onChange={(e) => {
+              setSupplierNotes(e.target.value);
+              setNameWarning(null);
+            }}
+            placeholder="Technical or delivery details. Leave out the client's name."
+            className="w-full rounded-lg border border-hairline bg-obsidian p-2 text-xs text-ivory focus:border-champagne/60 focus:outline-none"
+          />
+        </label>
+        <label className="space-y-1">
+          <span className="text-[11px] font-medium text-muted">Internal notes (ESDS only, never sent)</span>
+          <textarea
+            rows={2}
+            maxLength={4000}
+            value={internalNotes}
+            onChange={(e) => setInternalNotes(e.target.value)}
+            className="w-full rounded-lg border border-hairline bg-obsidian p-2 text-xs text-ivory focus:border-champagne/60 focus:outline-none"
+          />
+        </label>
+      </div>
+      {nameWarning && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
+          <span>{nameWarning}</span>
+          <button
+            disabled={busy}
+            onClick={() => handleDispatch(true)}
+            className="rounded border border-red-400 px-2 py-1 font-medium hover:bg-red-100 disabled:opacity-50 dark:hover:bg-red-500/20"
+          >
+            Send anyway
+          </button>
+        </div>
+      )}
+
       {rfqDetail ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-obsidian/80 px-3.5 py-2 text-xs">
@@ -164,8 +230,22 @@ export default function BlindRFQDealRoom({ shortlistIds, gpuLabel, gpuCount, con
               <span className="font-mono font-semibold text-champagne">{rfqDetail.anonymized_code}</span>
               <span className="text-muted">
                 {rfqDetail.spec_snapshot.gpu_count}× {rfqDetail.spec_snapshot.gpu_label} ·{' '}
-                {rfqDetail.spec_snapshot.cluster_power_mw} MW · {rfqDetail.spec_snapshot.contract_months} mo
+                {rfqDetail.spec_snapshot.cluster_power_mw} MW · {rfqDetail.spec_snapshot.contract_months} mo ·{' '}
+                {rfqDetail.spec_snapshot.timeline_weeks} wks ·{' '}
+                {rfqDetail.spec_snapshot.compliance_required?.join(', ') || 'No compliance tags'}
               </span>
+              {rfqDetail.status === 'closed' ? (
+                <span className="rounded border border-hairline bg-elevated px-2 py-0.5 text-[10px] font-semibold uppercase text-muted">
+                  Closed
+                </span>
+              ) : (
+                <button
+                  onClick={handleCloseRfq}
+                  className="inline-flex items-center gap-1 rounded border border-hairline px-2 py-0.5 text-[10px] text-muted hover:text-ivory"
+                >
+                  <XCircle className="h-3 w-3" /> Close RFQ
+                </button>
+              )}
             </div>
             <div className="flex gap-1 rounded-lg border border-hairline bg-panel p-0.5">
               <button
@@ -186,6 +266,13 @@ export default function BlindRFQDealRoom({ shortlistIds, gpuLabel, gpuCount, con
               </button>
             </div>
           </div>
+
+          {(rfqDetail.spec_snapshot.internal_notes || rfqDetail.spec_snapshot.notes) && (
+            <div className="rounded-lg border border-hairline bg-obsidian/60 px-3.5 py-2 text-xs text-muted">
+              <strong className="text-ivory">Internal notes:</strong>{' '}
+              {rfqDetail.spec_snapshot.internal_notes || rfqDetail.spec_snapshot.notes}
+            </div>
+          )}
 
           {subTab === 'quotes' ? (
             <div className="overflow-x-auto rounded-lg border border-hairline">
@@ -239,12 +326,12 @@ export default function BlindRFQDealRoom({ shortlistIds, gpuLabel, gpuCount, con
                         {d.handover_weeks != null ? `${d.handover_weeks} wks` : '—'}
                       </td>
                       <td className="px-3 py-2.5 font-mono text-ivory">
-                        {d.sla_uptime_pct != null ? `${d.sla_uptime_pct}% / ${d.spare_node_pct}%` : '—'}
+                        {d.sla_uptime_pct != null
+                          ? `${d.sla_uptime_pct}% / ${d.spare_node_pct != null ? `${d.spare_node_pct}%` : 'spares not stated'}`
+                          : '—'}
                       </td>
                       <td className="px-3 py-2.5 text-ivory">
-                        {d.interconnect_confirmed || (
-                          <span className="text-muted">Confirm via RFQ</span>
-                        )}
+                        {formatInterconnect(d.interconnect_confirmed)}
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -271,6 +358,8 @@ export default function BlindRFQDealRoom({ shortlistIds, gpuLabel, gpuCount, con
                                   rate: Number(d.quoted_usd_hr),
                                   providerName: d.provider_name,
                                   gpuLabel: rfqDetail.spec_snapshot?.gpu_label,
+                                  gpuCount: rfqDetail.spec_snapshot?.gpu_count,
+                                  contractMonths: rfqDetail.spec_snapshot?.contract_months,
                                   ts: Date.now(),
                                 });
                                 showToast(`Loaded $${Number(d.quoted_usd_hr).toFixed(2)}/hr into Brokerage Desk`, 'success');

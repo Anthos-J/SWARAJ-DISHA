@@ -1,0 +1,29 @@
+"""Environment configuration, loaded before any other backend module reads it.
+
+`backend.db` imports this module first, so every value in `.env` is visible to
+module-level reads such as `STATE_DB_PATH`. Real environment variables win over `.env`.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+DEFAULT_USD_TO_INR_RATE = 85.0
+
+
+def get_fx_rate() -> float:
+    """Return the one USD to INR planning rate used across the product.
+
+    Read on every call so Demand Radar and the Brokerage Desk can never disagree.
+    Missing or invalid values fall back to the documented planning rate.
+    """
+    try:
+        rate = float(os.getenv("USD_TO_INR_RATE", "").strip() or DEFAULT_USD_TO_INR_RATE)
+    except ValueError:
+        return DEFAULT_USD_TO_INR_RATE
+    return rate if math.isfinite(rate) and 0.0 < rate <= 500.0 else DEFAULT_USD_TO_INR_RATE

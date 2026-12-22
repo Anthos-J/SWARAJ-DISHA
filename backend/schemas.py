@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import os
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+
+from backend.config import get_fx_rate
 
 WorkloadType = Literal["pre_training", "fine_tuning", "inference", "hybrid_train_infer"]
 PrecisionType = Literal["fp16", "bf16", "fp8"]
@@ -97,8 +98,9 @@ class PricingOption(BaseModel):
     is_from_price: bool = False
     source_url: Optional[str] = None
     checked_date: Optional[str] = None
-    pricing_status: str  # "verified_clean" | "enterprise_quote"
-    price_source: str = "atlas_clean"  # "atlas_clean" | "partner_verified_live"
+    pricing_status: str  # "verified_clean" | "enterprise_quote" | "esds_client_rate"
+    # "atlas_clean" | "partner_verified_live" | "partner_rate_withheld" | "esds_client_rate"
+    price_source: str = "atlas_clean"
 
 
 class FacilityTCO(BaseModel):
@@ -213,6 +215,8 @@ class MatchResponse(BaseModel):
     split_plan: Optional[SplitPlan] = None
     tco_summary: TCOSummary
     created_at: str
+    # The brief exactly as submitted, so exports and RFQs reuse its real requirements
+    spec: Optional[ClientBriefInput] = None
 
 
 class SavedBriefSummary(BaseModel):
@@ -243,7 +247,18 @@ class RFQCreateRequest(BaseModel):
     timeline_weeks: int = Field(default=13, ge=1, le=260)
     compliance_required: list[str] = Field(default_factory=list)
     requires_high_speed_fabric: bool = True
-    notes: Optional[str] = None
+    residency_country: Optional[str] = Field(default=None, max_length=100)
+    ownership_mode: Optional[OwnershipMode] = None
+    # Shown to every invited supplier
+    supplier_notes: Optional[str] = Field(default=None, max_length=2000)
+    # ESDS only. The old `notes` field maps here because it was never safe to send out.
+    internal_notes: Optional[str] = Field(
+        default=None,
+        max_length=4000,
+        validation_alias=AliasChoices("internal_notes", "notes"),
+    )
+    # Set after a user has seen the warning that supplier notes name the client
+    acknowledge_name_warning: bool = False
 
 
 class VendorQuoteSubmit(BaseModel):
@@ -251,8 +266,8 @@ class VendorQuoteSubmit(BaseModel):
     commitment_offered: str = Field(..., min_length=1, max_length=100)
     handover_weeks: int = Field(..., ge=0, le=260)
     sla_uptime_pct: float = Field(..., ge=50.0, le=100.0)
-    spare_node_pct: float = Field(default=5.0, ge=0.0, le=50.0)
-    interconnect_confirmed: str = Field(..., min_length=1, max_length=120)
+    spare_node_pct: Optional[float] = Field(default=None, ge=0.0, le=50.0)
+    interconnect_confirmed: str = Field(default="unverified_confirm_rfq", min_length=1, max_length=120)
     vendor_notes: Optional[str] = Field(default=None, max_length=2000)
 
 
@@ -306,19 +321,16 @@ class PricingModelStats(BaseModel):
     physics_medians: dict[str, float]
 
 
-def _default_fx_rate() -> float:
-    try:
-        return float(os.getenv("USD_TO_INR_RATE", "85.0"))
-    except ValueError:
-        return 85.0
+class BrokerageDefaults(BaseModel):
+    fx_usd_to_inr: float
 
 
 class BrokerageSimulationRequest(BaseModel):
     gpu_label: str = Field(default="B300", min_length=1, max_length=60)
-    gpu_count: int = Field(default=64, ge=1, le=8192)
-    contract_months: int = Field(default=36, ge=1, le=60)
+    gpu_count: int = Field(default=64, ge=1, le=131072)
+    contract_months: int = Field(default=36, ge=1, le=120)
     wholesale_usd_hr: float = Field(..., gt=0.0, le=100.0)
-    fx_usd_to_inr: float = Field(default_factory=_default_fx_rate, gt=0.0, le=500.0)
+    fx_usd_to_inr: float = Field(default_factory=get_fx_rate, gt=0.0, le=500.0)
     wholesale_spread_pct: float = Field(default=6.0, ge=0.0, le=50.0)
     include_swaraj_portable_cloud: bool = True
     swaraj_portable_cloud_pct: float = Field(default=8.0, ge=0.0, le=50.0)
@@ -364,10 +376,15 @@ class BrokerageSimulationResult(BaseModel):
     gross_margin_pct: float
 
 
-class BOQExportRequest(BaseModel):
+class ShortlistEvaluationRequest(BaseModel):
+    """Facilities plus the brief they are judged against (shared by Compare and BoQ).
+
+    Without an active brief, `ownership_mode` is "either" and nothing is required.
+    """
+
     brief_id: Optional[str] = None
     facility_ids: list[str] = Field(..., min_length=1, max_length=5)
-    gpu_label: str = "B300"
+    gpu_label: str = Field(default="B300", min_length=1, max_length=60)
     gpu_count: int = Field(default=64, ge=1, le=131072)
     contract_months: int = Field(default=36, ge=1, le=120)
     timeline_weeks: int = Field(default=13, ge=1, le=260)
@@ -376,9 +393,75 @@ class BOQExportRequest(BaseModel):
     client_name: str = "Confidential Enterprise Client"
     is_confidential: bool = True
     compliance_required: list[str] = Field(default_factory=list)
-    anonymized_code: Optional[str] = None
+    workload_type: WorkloadType = "pre_training"
+    model_params_b: float = Field(default=70.0, gt=0.1, le=2000.0)
+    concurrent_users: int = Field(default=1000, ge=0, le=50_000_000)
+    precision: PrecisionType = "bf16"
+    ownership_mode: OwnershipMode = "either"
+    target_region: Optional[str] = None
+    residency_country: Optional[str] = None
+    include_depin: bool = False
+    include_consumer: bool = False
     brokerage_scenario: Optional[BrokerageSimulationRequest] = None
-    brokerage_items: Optional[list[dict[str, Any]]] = None
+
+    def to_brief(self) -> ClientBriefInput:
+        """Build the brief the engine scores, so every surface uses the same inputs."""
+        return ClientBriefInput(
+            client_name=self.client_name.strip()[:200] or "Confidential Enterprise Client",
+            is_confidential=self.is_confidential,
+            workload_type=self.workload_type,
+            model_params_b=self.model_params_b,
+            concurrent_users=self.concurrent_users,
+            precision=self.precision,
+            requested_gpu=self.gpu_label,
+            requested_gpu_count=self.gpu_count,
+            ownership_mode=self.ownership_mode,
+            target_region=self.target_region,
+            residency_country=self.residency_country,
+            compliance_required=self.compliance_required,
+            timeline_weeks=self.timeline_weeks,
+            contract_months=self.contract_months,
+            include_depin=self.include_depin,
+            include_consumer=self.include_consumer,
+            storage_network_uplift_pct=self.storage_network_uplift_pct,
+            managed_aiops_pct=self.managed_aiops_pct,
+        )
+
+
+class BrokerageVendorItem(BaseModel):
+    provider_name: Optional[str] = Field(default=None, max_length=200)
+    site_name: Optional[str] = Field(default=None, max_length=240)
+    wholesale_usd_hr: Optional[float] = Field(default=None, gt=0.0, le=500.0)
+
+
+class BOQExportRequest(ShortlistEvaluationRequest):
+    anonymized_code: Optional[str] = Field(default=None, max_length=120)
+    brokerage_items: Optional[list[BrokerageVendorItem]] = None
+    # False keeps the ESDS client rate on the client sheets but leaves out the margin sheet
+    include_internal_sheet: bool = True
+
+
+class CompareEvaluateRequest(ShortlistEvaluationRequest):
+    # "client" withholds partner wholesale rates; "brokerage" is the internal desk
+    view: Literal["client", "brokerage"] = "client"
+
+
+class CompareRow(BaseModel):
+    match: FacilityMatch
+    in_brief_scope: bool
+    client_rate_usd_hr: Optional[float] = None
+    client_total_usd: Optional[float] = None
+
+
+class CompareResponse(BaseModel):
+    view: Literal["client", "brokerage"]
+    sizing: SizingOutput
+    contract_months: int
+    turnkey_capex_usd: Optional[float] = None
+    turnkey_colocation_opex_usd: Optional[float] = None
+    turnkey_total_usd: Optional[float] = None
+    rows: list[CompareRow]
+    unavailable_facility_ids: list[str] = Field(default_factory=list)
 
 
 SubmissionType = Literal["claim_existing_pin", "map_unmapped_provider", "new_facility"]
@@ -427,6 +510,14 @@ class PartnerSubmissionCreate(BaseModel):
             return None
         s = v.strip()
         return s if s else None
+
+
+class PartnerPriceCheckResult(BaseModel):
+    """Supplier-safe price feedback: the verdict only, never ESDS's benchmark."""
+
+    gpu_label: str
+    commitment_tier: str
+    verdict: Literal["Strong Deal", "Fair Market", "Above Market"]
 
 
 class PartnerReviewRequest(BaseModel):

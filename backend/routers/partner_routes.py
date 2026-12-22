@@ -26,7 +26,12 @@ from backend.db import (
     utc_now_iso,
 )
 from backend.pricing_ml import get_pricing_evaluator, normalize_commitment_tier
-from backend.schemas import PartnerReviewRequest, PartnerSubmissionCreate
+from backend.schemas import (
+    PartnerPriceCheckResult,
+    PartnerReviewRequest,
+    PartnerSubmissionCreate,
+    QuoteEvaluationRequest,
+)
 
 router = APIRouter(prefix="/api/partners", tags=["partners"])
 
@@ -93,7 +98,31 @@ def _build_existing_snapshot(
     return None
 
 
+def _supplier_safe_eval(ev: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """Keep the verdict only. A delta would let a supplier work out ESDS's benchmark (D3)."""
+    if ev is None:
+        return None
+    return PartnerPriceCheckResult(
+        gpu_label=ev["gpu_label"], commitment_tier=ev["commitment_tier"], verdict=ev["verdict"]
+    ).model_dump()
+
+
 # ── Static routes registered FIRST ──
+
+
+@router.post("/price-check", response_model=PartnerPriceCheckResult)
+def check_partner_price(payload: QuoteEvaluationRequest) -> PartnerPriceCheckResult:
+    """Give the public claim form a price verdict without ESDS's benchmark figures."""
+    ev = get_pricing_evaluator().evaluate_quote(
+        gpu_label=payload.gpu_label,
+        commitment_tier=payload.commitment_tier,
+        quoted_usd_hr=payload.quoted_usd_hr,
+        interconnect=payload.interconnect,
+        supply_bucket=payload.supply_bucket,
+    )
+    return PartnerPriceCheckResult(
+        gpu_label=ev.gpu_label, commitment_tier=ev.commitment_tier, verdict=ev.verdict
+    )
 
 
 @router.post("/submissions")
@@ -242,12 +271,14 @@ def create_partner_submission(payload: PartnerSubmissionCreate) -> dict[str, Any
             ).fetchone()
         )
 
-    saved["fair_price_eval"] = _safe_eval_quote(
-        payload.available_gpu_model,
-        norm_commit,
-        payload.wholesale_usd_hr,
-        payload.interconnect_confirmed,
-        supply_bucket,
+    saved["fair_price_eval"] = _supplier_safe_eval(
+        _safe_eval_quote(
+            payload.available_gpu_model,
+            norm_commit,
+            payload.wholesale_usd_hr,
+            payload.interconnect_confirmed,
+            supply_bucket,
+        )
     )
     return {
         "message": "Queued for ESDS Ops verification — will go live on the atlas upon approval.",

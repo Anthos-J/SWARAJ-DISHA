@@ -40,9 +40,11 @@ export default function FacilityDossier() {
     shortlistIds,
     toggleShortlist,
     focusFacility,
+    deskMode,
     theme,
   } = useAtlas();
   const isDark = theme === 'dark';
+  const showWholesale = deskMode === 'brokerage';
   const [dossier, setDossier] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -57,11 +59,11 @@ export default function FacilityDossier() {
     setError(null);
     setShowFlagged(false);
     api
-      .getFacility(selectedFacilityId)
+      .getFacility(selectedFacilityId, { includeWholesale: showWholesale })
       .then(setDossier)
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [selectedFacilityId]);
+  }, [selectedFacilityId, showWholesale]);
 
   if (!selectedFacilityId) return null;
 
@@ -205,9 +207,13 @@ export default function FacilityDossier() {
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-emerald-800/80 dark:text-emerald-300/70">Wholesale Rate</div>
+                    <div className="text-[10px] text-emerald-800/80 dark:text-emerald-300/70">
+                      {showWholesale ? 'Wholesale Rate (Internal)' : 'Rate'}
+                    </div>
                     <div className="font-mono font-semibold text-emerald-950 dark:text-emerald-100">
-                      {liveOverlay.wholesale_usd_hr != null ? formatRate(liveOverlay.wholesale_usd_hr) : 'RFQ Quote'}
+                      {showWholesale && liveOverlay.wholesale_usd_hr != null
+                        ? formatRate(liveOverlay.wholesale_usd_hr)
+                        : 'Enterprise Quote'}
                     </div>
                   </div>
                   <div>
@@ -543,6 +549,8 @@ export default function FacilityDossier() {
               {fac.supply_bucket !== 'captive_intel' && (
                 <a
                   href={`/partner-claim?facility_id=${encodeURIComponent(fac.facility_id)}`}
+                  target="_blank"
+                  rel="noreferrer"
                   className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
                 >
                   <BadgeCheck className="h-3.5 w-3.5" />

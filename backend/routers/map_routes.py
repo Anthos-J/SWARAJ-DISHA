@@ -14,8 +14,14 @@ from backend.db import (
     load_merged_facilities,
     load_overlay_provider_summary,
 )
+from backend.engine import without_wholesale
 
 router = APIRouter(prefix="/api", tags=["map"])
+
+# Internal commercial data that must never reach the map (decision D1)
+MAP_HIDDEN_FIELDS: frozenset[str] = frozenset(
+    {"live_overlay", "live_wholesale_usd_hr", "live_submission_id"}
+)
 
 
 @router.get("/map")
@@ -137,7 +143,7 @@ def get_map_geojson(
     for row in filtered:
         key = (round(float(row["lat"]), 6), round(float(row["lng"]), 6))
         group_ids = coord_groups[key]
-        props = {k: v for k, v in row.items() if k != "live_overlay"}
+        props = {k: v for k, v in row.items() if k not in MAP_HIDDEN_FIELDS}
         props["overlap_count"] = len(group_ids)
         props["overlap_ids"] = ",".join(group_ids)
         props["is_primary_at_coord"] = 1 if group_ids[0] == str(row["facility_id"]) else 0
@@ -180,8 +186,17 @@ def get_map_geojson(
 
 
 @router.get("/facilities/{facility_id}")
-def get_facility_dossier(facility_id: str) -> dict[str, Any]:
-    """Return full Facility Dossier for both base atlas.db pins and approved LIVE_* pins."""
+def get_facility_dossier(
+    facility_id: str,
+    include_wholesale: bool = Query(
+        default=False, description="Internal Brokerage Desk only: include the partner wholesale rate"
+    ),
+) -> dict[str, Any]:
+    """Return full Facility Dossier for both base atlas.db pins and approved LIVE_* pins.
+
+    The partner's wholesale rate is left out unless asked for. This is a display rule, not
+    access control: there are no user roles until Phase 3.
+    """
     with get_atlas_conn() as conn, get_state_conn() as state_conn:
         all_merged = load_merged_facilities(conn, state_conn)
         facility = next((f for f in all_merged if str(f["facility_id"]) == facility_id), None)
@@ -190,6 +205,9 @@ def get_facility_dossier(facility_id: str) -> dict[str, Any]:
 
         live_overlay = facility.get("live_overlay")
         facility_out = {k: v for k, v in facility.items() if k != "live_overlay"}
+        if not include_wholesale:
+            live_overlay = without_wholesale(live_overlay)
+            facility_out.pop("live_wholesale_usd_hr", None)
 
         prov_row = conn.execute(
             "SELECT * FROM providers WHERE provider_id = ?", (facility_out["provider_id"],)

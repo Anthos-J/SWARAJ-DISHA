@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, BadgeCheck, CheckCircle2, Info, MapPin, ShieldCheck, Zap } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, Info, MapPin, ShieldCheck, Zap } from 'lucide-react';
 import { api } from '../api/client';
 
 const GPU_OPTIONS = [
@@ -28,10 +28,10 @@ const COMMITMENT_OPTIONS = [
 ];
 
 const INTERCONNECT_OPTIONS = [
+  'unverified_confirm_rfq',
   'InfiniBand',
   'NVLink',
   'RoCE / Ethernet',
-  'unverified_confirm_rfq',
 ];
 
 export default function PartnerClaimPage() {
@@ -56,14 +56,15 @@ export default function PartnerClaimPage() {
     city_or_region: '',
     lat: '',
     lng: '',
-    available_gpu_model: 'B300',
-    available_gpu_count: '64',
+    // Capacity facts start blank so an untouched form can never confirm anything
+    available_gpu_model: '',
+    available_gpu_count: '',
     wholesale_usd_hr: '',
-    commitment_offered: 'reserved_3yr_plus',
-    handover_weeks: '4',
-    interconnect_confirmed: 'InfiniBand',
+    commitment_offered: '',
+    handover_weeks: '',
+    interconnect_confirmed: 'unverified_confirm_rfq',
     energized_mw_live: '',
-    cooling_type: 'Direct Liquid Cooling (DLC)',
+    cooling_type: '',
     compliance_notes: '',
     contact_name: '',
     contact_email: '',
@@ -121,28 +122,42 @@ export default function PartnerClaimPage() {
     }
   }, [preFacilityId, preProviderId]);
 
-  // 300ms debounced live Fair-Market Quote preview
+  // 300ms debounced price verdict. The server sends no benchmark figures to suppliers.
   useEffect(() => {
     const rate = Number(form.wholesale_usd_hr);
-    if (!form.wholesale_usd_hr || !Number.isFinite(rate) || rate <= 0) {
-      setLiveEval(null);
-      return;
+    setLiveEval(null);
+    if (
+      !form.wholesale_usd_hr ||
+      !Number.isFinite(rate) ||
+      rate <= 0 ||
+      !form.available_gpu_model ||
+      !form.commitment_offered
+    ) {
+      return undefined;
     }
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       setEvalLoading(true);
       api
-        .evaluateQuote({
+        .checkPartnerPrice({
           gpu_label: form.available_gpu_model,
           commitment_tier: form.commitment_offered,
           quoted_usd_hr: rate,
           interconnect: form.interconnect_confirmed,
           supply_bucket: form.supply_bucket || 'neocloud',
         })
-        .then(setLiveEval)
-        .catch(() => setLiveEval(null))
-        .finally(() => setEvalLoading(false));
+        .then((res) => {
+          if (!cancelled) setLiveEval(res);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setEvalLoading(false);
+        });
     }, 300);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
     form.wholesale_usd_hr,
     form.available_gpu_model,
@@ -216,13 +231,6 @@ export default function PartnerClaimPage() {
               </p>
             </div>
           </div>
-          <a
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-panel px-3 py-1.5 text-xs font-medium text-ivory hover:border-champagne/60"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Atlas
-          </a>
         </div>
 
         {receipt ? (
@@ -239,21 +247,11 @@ export default function PartnerClaimPage() {
             </p>
             {receipt.fair_price_eval && (
               <div className="mx-auto max-w-sm rounded-lg border border-hairline bg-obsidian p-3 text-xs">
-                Initial Fair-Market Benchmark:{' '}
-                <strong className="font-mono text-champagne">
-                  {receipt.fair_price_eval.verdict} ({receipt.fair_price_eval.delta_pct > 0 ? '+' : ''}
-                  {receipt.fair_price_eval.delta_pct.toFixed(1)}%)
-                </strong>{' '}
-                vs. ${Number(receipt.fair_price_eval.benchmark_usd_hr).toFixed(2)}/hr
+                Initial price check:{' '}
+                <strong className="text-champagne">{receipt.fair_price_eval.verdict}</strong>
               </div>
             )}
             <div className="flex justify-center gap-2 pt-2">
-              <a
-                href="/"
-                className="rounded-lg bg-ctaBg px-4 py-2 text-xs font-semibold text-ctaFg hover:bg-ctaHover"
-              >
-                Return to Global AI Factory Atlas
-              </a>
               <button
                 onClick={() => {
                   setReceipt(null);
@@ -420,10 +418,12 @@ export default function PartnerClaimPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Field label="GPU Model *">
                   <select
+                    required
                     value={form.available_gpu_model}
                     onChange={(e) => setField('available_gpu_model', e.target.value)}
                     className={`${inputCls} font-mono`}
                   >
+                    <option value="" disabled>Select a GPU</option>
                     {GPU_OPTIONS.map((g) => (
                       <option key={g} value={g}>{g}</option>
                     ))}
@@ -440,8 +440,9 @@ export default function PartnerClaimPage() {
                     className={`${inputCls} font-mono`}
                   />
                 </Field>
-                <Field label="Wholesale Rate (USD/GPU-hr)">
+                <Field label="Wholesale Rate (USD/GPU-hr) *">
                   <input
+                    required
                     type="number"
                     step="0.01"
                     min="0.05"
@@ -451,19 +452,22 @@ export default function PartnerClaimPage() {
                     className={`${inputCls} font-mono`}
                   />
                 </Field>
-                <Field label="Commitment Tier">
+                <Field label="Commitment Tier *">
                   <select
+                    required
                     value={form.commitment_offered}
                     onChange={(e) => setField('commitment_offered', e.target.value)}
                     className={inputCls}
                   >
+                    <option value="" disabled>Select a commitment</option>
                     {COMMITMENT_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>{o.label}</option>
                     ))}
                   </select>
                 </Field>
-                <Field label="Handover Lead Time (Weeks)">
+                <Field label="Handover Lead Time (Weeks) *">
                   <input
+                    required
                     type="number"
                     min="0"
                     max="260"
@@ -472,7 +476,7 @@ export default function PartnerClaimPage() {
                     className={`${inputCls} font-mono`}
                   />
                 </Field>
-                <Field label="Confirmed Interconnect">
+                <Field label="Interconnect">
                   <select
                     value={form.interconnect_confirmed}
                     onChange={(e) => setField('interconnect_confirmed', e.target.value)}
@@ -498,6 +502,7 @@ export default function PartnerClaimPage() {
                 </Field>
                 <Field label="Cooling Type">
                   <input
+                    placeholder="e.g. Direct Liquid Cooling (DLC)"
                     value={form.cooling_type}
                     onChange={(e) => setField('cooling_type', e.target.value)}
                     className={inputCls}
@@ -517,23 +522,12 @@ export default function PartnerClaimPage() {
               {(evalLoading || liveEval) && (
                 <div className={`rounded-xl border p-3 text-xs ${liveEval ? verdictTone : 'border-hairline bg-obsidian text-muted'}`}>
                   {evalLoading && !liveEval ? (
-                    <span>Scoring rate against clean market benchmark…</span>
+                    <span>Checking the rate against the market…</span>
                   ) : liveEval ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Info className="h-4 w-4 shrink-0" />
-                        <span>
-                          Live Market Benchmark: <strong>{liveEval.verdict}</strong>{' '}
-                          <span className="font-mono">
-                            ({liveEval.delta_pct > 0 ? '+' : ''}
-                            {liveEval.delta_pct.toFixed(1)}% vs ${Number(liveEval.benchmark_usd_hr).toFixed(2)}/hr)
-                          </span>
-                        </span>
-                      </div>
-                      <span className="font-mono text-[10px] opacity-85">
-                        {liveEval.method === 'empirical_plus_ml'
-                          ? `n=${liveEval.sample_count} · IQR $${liveEval.p25_usd_hr}–$${liveEval.p75_usd_hr}`
-                          : `Ridge ML (CV R²=${liveEval.model_cv_r2})`}
+                    <div className="flex items-center gap-2">
+                      <Info className="h-4 w-4 shrink-0" />
+                      <span>
+                        Price check: <strong>{liveEval.verdict}</strong>
                       </span>
                     </div>
                   ) : null}

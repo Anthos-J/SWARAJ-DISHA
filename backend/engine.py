@@ -13,11 +13,12 @@ Non-negotiable guardrails enforced in code:
 from __future__ import annotations
 
 import math
-import os
 import statistics
+from dataclasses import dataclass
 from typing import Any, Optional
 
 from backend.db import get_atlas_conn, get_state_conn, load_merged_facilities, new_id, utc_now_iso
+from backend.pricing_ml import normalize_commitment_tier
 from backend.schemas import (
     BrokerageLineItem,
     BrokerageSimulationRequest,
@@ -208,37 +209,43 @@ def round_to_enterprise_nodes(raw_count: float) -> int:
     return math.ceil(needed / 128) * 128
 
 
+GPU_LABEL_ALIASES: dict[str, str] = {
+    "H100": "H100 SXM",
+    "H100 SXM": "H100 SXM",
+    "H100 SXM5": "H100 SXM",
+    "H100 PCIE": "H100 PCIe / NVL",
+    "H100 NVL": "H100 PCIe / NVL",
+    "H100 PCIE / NVL": "H100 PCIe / NVL",
+    "H200": "H200",
+    "B200": "B200",
+    "B300": "B300",
+    "GB200": "GB200",
+    "GB200 NVL72": "GB200",
+    "GB300": "GB300",
+    "GB300 NVL72": "GB300",
+    "GH200": "GH200",
+    "A100": "A100 80GB",
+    "A100 80GB": "A100 80GB",
+    "A100 40GB": "A100 40GB",
+    "MI300X": "MI300X",
+    "MI325X": "MI325X",
+    "MI350X": "MI350X",
+    "MI355X": "MI355X",
+    "L40S": "L40S",
+    "RTX PRO 6000": "RTX PRO 6000",
+}
+
+
+def normalize_gpu_label(raw: str) -> str:
+    """Map common GPU spellings to the label used in atlas.db pricing."""
+    s = raw.strip()
+    return GPU_LABEL_ALIASES.get(s.upper(), s)
+
+
 def _resolve_gpu_sku(spec: ClientBriefInput) -> str:
     """Normalize explicit GPU ask or choose sensible default from workload."""
     if spec.requested_gpu:
-        raw = spec.requested_gpu.strip()
-        upper = raw.upper()
-        alias_norm = {
-            "H100": "H100 SXM",
-            "H100 SXM": "H100 SXM",
-            "H100 SXM5": "H100 SXM",
-            "H100 PCIE": "H100 PCIe / NVL",
-            "H100 NVL": "H100 PCIe / NVL",
-            "H100 PCIE / NVL": "H100 PCIe / NVL",
-            "H200": "H200",
-            "B200": "B200",
-            "B300": "B300",
-            "GB200": "GB200",
-            "GB200 NVL72": "GB200",
-            "GB300": "GB300",
-            "GB300 NVL72": "GB300",
-            "GH200": "GH200",
-            "A100": "A100 80GB",
-            "A100 80GB": "A100 80GB",
-            "A100 40GB": "A100 40GB",
-            "MI300X": "MI300X",
-            "MI325X": "MI325X",
-            "MI350X": "MI350X",
-            "MI355X": "MI355X",
-            "L40S": "L40S",
-            "RTX PRO 6000": "RTX PRO 6000",
-        }
-        return alias_norm.get(upper, raw)
+        return normalize_gpu_label(spec.requested_gpu)
 
     # Default GPU SKU when client leaves it open
     if spec.workload_type in ("pre_training", "hybrid_train_infer") and spec.model_params_b >= 40:
@@ -546,7 +553,11 @@ def _score_hardware(
 
     # Check exact GPU in clean offering first
     if best_offering and str(best_offering.get("gpu_label")).upper() == target_upper:
-        reasons.append(f"Verified clean {target_gpu} cloud pricing available.")
+        reasons.append(
+            f"Partner-verified live {target_gpu} capacity."
+            if best_offering.get("price_source") == "partner_verified_live"
+            else f"Verified clean {target_gpu} cloud pricing available."
+        )
         score = 98.0
     elif target_upper in gpu_text:
         reasons.append(f"{target_gpu} listed in site accelerator portfolio.")
@@ -682,6 +693,8 @@ def _score_tco(
     if best_offering and best_offering.get("usd_per_gpu_hour") is not None:
         rate = float(best_offering["usd_per_gpu_hour"])
         tier = str(best_offering.get("commitment_tier") or "verified")
+        # Reasons can reach a client, so a partner's live rate is never quoted in them.
+        is_live = best_offering.get("price_source") == "partner_verified_live"
         if global_median and global_median > 0:
             ratio = rate / global_median
             if ratio <= 0.75:
@@ -696,10 +709,18 @@ def _score_tco(
                 score = 50.0
             else:
                 score = 34.0
-            reasons.append(f"Clean {tier} rate ${rate:.2f}/GPU-hr vs ${global_median:.2f} global median.")
+            if is_live:
+                position = "below" if ratio <= 0.90 else ("near" if ratio <= 1.05 else "above")
+                reasons.append(f"Partner-Verified Live {tier} rate is {position} the clean global median.")
+            else:
+                reasons.append(f"Clean {tier} rate ${rate:.2f}/GPU-hr vs ${global_median:.2f} global median.")
         else:
             score = 78.0
-            reasons.append(f"Clean {tier} rate ${rate:.2f}/GPU-hr.")
+            reasons.append(
+                f"Partner-Verified Live {tier} rate available."
+                if is_live
+                else f"Clean {tier} rate ${rate:.2f}/GPU-hr."
+            )
         return round(score, 1), reasons, risks
 
     if bucket == "esds_native":
@@ -1008,6 +1029,8 @@ def _detect_split_plan(
             "for anonymized/de-identified pre-training runs."
         ),
     )
+    # The split plan is client-facing, so a partner's live wholesale rate is left out of it.
+    infer_is_live = infer_match.pricing.price_source == "partner_verified_live"
     infer_leg = SplitLeg(
         facility_id=infer_match.facility_id,
         provider_id=infer_match.provider_id,
@@ -1019,8 +1042,8 @@ def _detect_split_plan(
         lat=infer_match.lat,
         lng=infer_match.lng,
         gpu_label=target_sku,
-        usd_per_gpu_hour=infer_match.pricing.usd_per_gpu_hour,
-        commitment_tier=infer_match.pricing.commitment_tier,
+        usd_per_gpu_hour=None if infer_is_live else infer_match.pricing.usd_per_gpu_hour,
+        commitment_tier=None if infer_is_live else infer_match.pricing.commitment_tier,
         energized_mw=infer_match.energized_mw,
         status=infer_match.status,
         interconnect=infer_match.pricing.interconnect,
@@ -1173,175 +1196,203 @@ def compute_brokerage_margin(req: BrokerageSimulationRequest) -> BrokerageSimula
     )
 
 
-def run_match(spec: ClientBriefInput, top_k: int = 12) -> MatchResponse:
-    """Execute full deterministic matchmaking pipeline without persisting."""
-    chip_specs = load_chip_specs()
-    facilities = load_match_facilities()
+@dataclass(frozen=True)
+class MatchContext:
+    """Read-only market data shared by every facility evaluated for one brief."""
+
+    facilities: list[dict[str, Any]]
+    offerings_by_provider: dict[str, list[dict[str, Any]]]
+    residency_scope: Optional[str]
+    global_median: Optional[float]
+    global_min: Optional[float]
+    global_od_median: Optional[float]
+
+
+def build_match_context(spec: ClientBriefInput) -> tuple[SizingOutput, MatchContext]:
+    """Size the workload and load the clean market data needed to evaluate facilities."""
+    sizing = size_workload(spec, load_chip_specs())
     clean_offerings = load_clean_offerings()
-    unmapped_offerings = load_unmapped_matchable_offerings()
-
-    sizing = size_workload(spec, chip_specs)
-    residency_scope = _strict_residency_scope(spec)
-
-    # Group clean offerings by provider_id
     offerings_by_provider: dict[str, list[dict[str, Any]]] = {}
     for off in clean_offerings:
-        pid = str(off["provider_id"])
-        offerings_by_provider.setdefault(pid, []).append(off)
-
+        offerings_by_provider.setdefault(str(off["provider_id"]), []).append(off)
     global_median, global_min, global_od_median = _compute_clean_market_benchmarks(
         clean_offerings, sizing.selected_gpu
     )
+    return sizing, MatchContext(
+        facilities=load_match_facilities(),
+        offerings_by_provider=offerings_by_provider,
+        residency_scope=_strict_residency_scope(spec),
+        global_median=global_median,
+        global_min=global_min,
+        global_od_median=global_od_median,
+    )
 
-    candidates: list[FacilityMatch] = []
-    for fac in facilities:
-        if not _passes_hard_filter(fac, spec, residency_scope):
-            continue
 
-        pid = str(fac["provider_id"])
-        best_off, od_rate = _pick_best_clean_offering(
-            pid, sizing.selected_gpu, offerings_by_provider
-        )
-        clean_cnt = int(fac.get("clean_offering_count") or 0)
-        has_live = bool(fac.get("has_live_overlay"))
-        live_rate = fac.get("live_wholesale_usd_hr") if has_live else None
-        live_ic_raw = str(fac.get("live_interconnect_confirmed") or "unverified_confirm_rfq") if has_live else "unverified_confirm_rfq"
-        live_ic_verified = live_ic_raw if live_ic_raw in VERIFIED_INTERCONNECTS else None
-        live_gpu_count = int(fac.get("live_available_gpu_count") or 0) if has_live else 0
-        live_gpu_model = str(fac.get("live_available_gpu_model") or sizing.selected_gpu) if has_live else ""
-        live_handover_weeks = fac.get("live_handover_weeks") if has_live else None
-        live_commit = str(fac.get("live_commitment_offered") or "reserved_3yr_plus") if has_live else ""
+def _live_offering(
+    fac: dict[str, Any], live_gpu: str, base_off: Optional[dict[str, Any]], target_gpu: str
+) -> Optional[dict[str, Any]]:
+    """Return the partner's live rate as an offering when it should replace the public price.
 
-        # Use Partner-Verified Live rate if base is unpriced OR live rate beats base clean rate
-        use_live_price = False
-        effective_off = best_off
-        if has_live and live_rate is not None:
-            base_rate = float(best_off["usd_per_gpu_hour"]) if (best_off and best_off.get("usd_per_gpu_hour") is not None) else None
-            if base_rate is None or float(live_rate) < base_rate:
-                use_live_price = True
-                effective_off = {
-                    "offering_id": fac.get("live_overlay_id"),
-                    "gpu_label": live_gpu_model or sizing.selected_gpu,
-                    "commitment_tier": live_commit,
-                    "usd_per_gpu_hour": float(live_rate),
-                    "interconnect": live_ic_verified or (
-                        str(best_off.get("interconnect")) if best_off and best_off.get("interconnect") else "unverified_confirm_rfq"
-                    ),
-                    "is_from_price": False,
-                    "source_url": fac.get("live_evidence_url"),
-                    "checked_date": str(fac.get("live_approved_at") or "")[:10] or None,
-                }
+    The caller has already checked that `live_gpu` fits the brief. Spot and indicative
+    rates are not commitments, so they never drive a committed TCO.
+    """
+    rate = fac.get("live_wholesale_usd_hr")
+    tier = normalize_commitment_tier(fac.get("live_commitment_offered"))
+    if rate is None or tier not in COMMITMENT_PRIORITY:
+        return None
+    if base_off is not None and base_off.get("usd_per_gpu_hour") is not None:
+        order = _gpu_match_candidates(target_gpu)
+        live_pos = order.index(live_gpu)
+        base_pos = order.index(str(base_off["gpu_label"]))
+        # An exact-GPU price beats a family fallback; for the same GPU the lower rate wins.
+        if live_pos > base_pos:
+            return None
+        if live_pos == base_pos and float(rate) >= float(base_off["usd_per_gpu_hour"]):
+            return None
+    return {
+        "offering_id": fac.get("live_overlay_id"),
+        "gpu_label": live_gpu,
+        "commitment_tier": tier,
+        "usd_per_gpu_hour": float(rate),
+        "interconnect": "unverified_confirm_rfq",
+        "is_from_price": False,
+        "source_url": fac.get("live_evidence_url"),
+        "checked_date": str(fac.get("live_approved_at") or "")[:10] or None,
+        "price_source": "partner_verified_live",
+    }
 
-        hw_s, hw_r, hw_k = _score_hardware(fac, spec, sizing.selected_gpu, effective_off)
-        rd_s, rd_r, rd_k, delay_risk, delay_reason = _score_readiness(fac, sizing, spec)
-        tco_s, tco_r, tco_k = _score_tco(fac, spec, effective_off, global_median)
-        cp_s, cp_r, cp_k = _score_compliance(fac, spec, residency_scope)
-        tr_s, tr_r = _score_trust(fac, clean_cnt)
 
-        # Module 2B: Partner-Verified Live overlay boosts
-        if has_live:
-            tr_s = min(100.0, round(tr_s + 10.0, 1))
-            tr_r.append("Partner-Verified Live overlay (+10 trust boost).")
-            if live_gpu_count >= sizing.gpu_count and (
-                live_handover_weeks is None or int(live_handover_weeks) <= spec.timeline_weeks
-            ):
-                rd_s = max(rd_s, 92.0)
-                delay_risk = False
-                delay_reason = None
-                wks_label = f"{int(live_handover_weeks)} wks" if live_handover_weeks is not None else "confirmed SLA"
-                rd_r.append(f"Partner-Verified Live: {live_gpu_count}× {live_gpu_model} ready in {wks_label}")
-            if use_live_price:
-                tco_r.append(f"Using Partner-Verified Live wholesale rate (${float(live_rate):.2f}/GPU-hr).")
+def evaluate_facility(
+    fac: dict[str, Any], spec: ClientBriefInput, sizing: SizingOutput, ctx: MatchContext
+) -> FacilityMatch:
+    """Score and price one facility. The only evaluation path for match, compare and BoQ."""
+    pid = str(fac["provider_id"])
+    target_gpu = sizing.selected_gpu
+    best_off, od_rate = _pick_best_clean_offering(pid, target_gpu, ctx.offerings_by_provider)
 
-        fit_score = round(
-            0.30 * hw_s + 0.25 * rd_s + 0.20 * tco_s + 0.15 * cp_s + 0.10 * tr_s, 1
-        )
+    # A live overlay describes one GPU model. Its price, stock and fabric apply to this
+    # brief only when that model is the one requested, or its listed family fallback.
+    has_live = bool(fac.get("has_live_overlay"))
+    live_gpu = normalize_gpu_label(str(fac.get("live_available_gpu_model") or "")) if has_live else ""
+    live_fits = has_live and live_gpu in _gpu_match_candidates(target_gpu)
+    live_ic = str(fac.get("live_interconnect_confirmed") or "") if live_fits else ""
+    live_ic_verified = live_ic if live_ic in VERIFIED_INTERCONNECTS else None
 
-        interconnect = (
-            live_ic_verified
-            if live_ic_verified is not None
-            else (str(effective_off.get("interconnect") or "unverified_confirm_rfq") if effective_off else "unverified_confirm_rfq")
-        )
-        risks = hw_k + rd_k + tco_k + cp_k
-        reasons = hw_r + rd_r + tco_r + cp_r + tr_r
-        if live_ic_verified is not None:
-            reasons.append(f"Partner-verified interconnect confirmed: {live_ic_verified}.")
-        elif sizing.requires_high_speed_fabric and interconnect == "unverified_confirm_rfq":
-            # Guardrail #4: flag unverified_confirm_rfq cleanly without any score penalty
-            risks.append("Interconnect unverified in public pricing — confirm InfiniBand/NVLink via RFQ.")
+    live_off = _live_offering(fac, live_gpu, best_off, target_gpu) if live_fits else None
+    effective_off = live_off or best_off
+    base_ic = str((best_off or {}).get("interconnect") or "unverified_confirm_rfq")
+    interconnect = live_ic_verified or base_ic
 
-        if effective_off and effective_off.get("usd_per_gpu_hour") is not None:
-            pricing = PricingOption(
-                offering_id=str(effective_off.get("offering_id")),
-                gpu_label=str(effective_off.get("gpu_label")),
-                commitment_tier=str(effective_off.get("commitment_tier")),
-                usd_per_gpu_hour=round(float(effective_off["usd_per_gpu_hour"]), 4),
-                on_demand_usd_hr=round(od_rate, 4) if od_rate is not None else None,
-                interconnect=interconnect,
-                is_from_price=bool(effective_off.get("is_from_price")),
-                source_url=effective_off.get("source_url"),
-                checked_date=effective_off.get("checked_date"),
-                pricing_status="verified_clean",
-                price_source="partner_verified_live" if use_live_price else "atlas_clean",
+    hw_s, hw_r, hw_k = _score_hardware(fac, spec, target_gpu, effective_off)
+    rd_s, rd_r, rd_k, delay_risk, delay_reason = _score_readiness(fac, sizing, spec)
+    tco_s, tco_r, tco_k = _score_tco(fac, spec, effective_off, ctx.global_median)
+    cp_s, cp_r, cp_k = _score_compliance(fac, spec, ctx.residency_scope)
+    tr_s, tr_r = _score_trust(fac, int(fac.get("clean_offering_count") or 0))
+
+    if has_live:
+        # The trust boost is about the operator, so it applies whatever GPU they listed.
+        tr_s = min(100.0, round(tr_s + 10.0, 1))
+        tr_r.append("Partner-Verified Live overlay (+10 trust boost).")
+        live_count = int(fac.get("live_available_gpu_count") or 0)
+        weeks = fac.get("live_handover_weeks")
+        if not live_fits:
+            tr_r.append(
+                f"Live block is {live_count}× {live_gpu or 'unspecified GPU'}, so it is not used "
+                f"for {target_gpu} price or readiness."
             )
-        else:
-            pricing = PricingOption(
-                gpu_label=sizing.selected_gpu,
-                interconnect=interconnect,
-                pricing_status="enterprise_quote",
-                price_source="atlas_clean",
+        elif live_count >= sizing.gpu_count and (weeks is None or int(weeks) <= spec.timeline_weeks):
+            rd_s = max(rd_s, 92.0)
+            delay_risk = False
+            delay_reason = None
+            rd_r.append(
+                f"Partner-Verified Live: {live_count}× {live_gpu} "
+                + (f"ready in {int(weeks)} wks" if weeks is not None else "listed; confirm handover via RFQ")
             )
 
-        tco = compute_facility_tco(
-            sizing=sizing,
-            contract_months=spec.contract_months,
-            pricing=pricing,
-            delay_risk=delay_risk,
-            delay_reason=delay_reason,
-            storage_network_uplift_pct=spec.storage_network_uplift_pct,
-            managed_aiops_pct=spec.managed_aiops_pct,
+    fit_score = round(0.30 * hw_s + 0.25 * rd_s + 0.20 * tco_s + 0.15 * cp_s + 0.10 * tr_s, 1)
+
+    risks = hw_k + rd_k + tco_k + cp_k
+    reasons = hw_r + rd_r + tco_r + cp_r + tr_r
+    if live_ic_verified is not None:
+        reasons.append(f"Partner-verified interconnect confirmed: {live_ic_verified}.")
+    elif sizing.requires_high_speed_fabric and interconnect == "unverified_confirm_rfq":
+        # Guardrail #4: flag unverified_confirm_rfq cleanly without any score penalty
+        risks.append("Interconnect unverified in public pricing — confirm InfiniBand/NVLink via RFQ.")
+
+    if effective_off and effective_off.get("usd_per_gpu_hour") is not None:
+        pricing = PricingOption(
+            offering_id=str(effective_off.get("offering_id")),
+            gpu_label=str(effective_off.get("gpu_label")),
+            commitment_tier=str(effective_off.get("commitment_tier")),
+            usd_per_gpu_hour=round(float(effective_off["usd_per_gpu_hour"]), 4),
+            on_demand_usd_hr=round(od_rate, 4) if od_rate is not None else None,
+            interconnect=interconnect,
+            is_from_price=bool(effective_off.get("is_from_price")),
+            source_url=effective_off.get("source_url"),
+            checked_date=effective_off.get("checked_date"),
+            pricing_status="verified_clean",
+            price_source="partner_verified_live" if live_off is not None else "atlas_clean",
+        )
+    else:
+        pricing = PricingOption(
+            gpu_label=target_gpu,
+            interconnect=interconnect,
+            pricing_status="enterprise_quote",
+            price_source="atlas_clean",
         )
 
-        candidates.append(
-            FacilityMatch(
-                rank=0,
-                facility_id=str(fac["facility_id"]),
-                provider_id=pid,
-                provider_name=str(fac["provider_name"]),
-                site_name=str(fac["site_name"]),
-                supply_bucket=str(fac["supply_bucket"]),
-                country=str(fac["country"]),
-                city_or_region=fac.get("city_or_region"),
-                lat=float(fac["lat"]),
-                lng=float(fac["lng"]),
-                coord_precision=str(fac.get("coord_precision") or "unknown"),
-                status=str(fac.get("status") or "Undisclosed"),
-                energized_mw=float(fac["energized_mw"]) if fac.get("energized_mw") is not None else None,
-                peak_planned_mw=float(fac["peak_planned_mw"]) if fac.get("peak_planned_mw") is not None else None,
-                gpu_models=fac.get("gpu_models"),
-                compliance_tags=fac.get("compliance_tags"),
-                official_url=fac.get("official_url"),
-                fit_score=fit_score,
-                sub_scores=FitSubScores(
-                    hardware=hw_s,
-                    readiness=rd_s,
-                    tco=tco_s,
-                    compliance=cp_s,
-                    trust=tr_s,
-                ),
-                pricing=pricing,
-                tco=tco,
-                reasons=reasons,
-                risks=risks,
-                is_esds_native=str(fac["supply_bucket"]) == "esds_native",
-                has_live_overlay=has_live,
-                provenance_badge=fac.get("provenance_badge"),
-                live_overlay=fac.get("live_overlay"),
-            )
-        )
+    tco = compute_facility_tco(
+        sizing=sizing,
+        contract_months=spec.contract_months,
+        pricing=pricing,
+        delay_risk=delay_risk,
+        delay_reason=delay_reason,
+        storage_network_uplift_pct=spec.storage_network_uplift_pct,
+        managed_aiops_pct=spec.managed_aiops_pct,
+    )
 
+    return FacilityMatch(
+        rank=0,
+        facility_id=str(fac["facility_id"]),
+        provider_id=pid,
+        provider_name=str(fac["provider_name"]),
+        site_name=str(fac["site_name"]),
+        supply_bucket=str(fac["supply_bucket"]),
+        country=str(fac["country"]),
+        city_or_region=fac.get("city_or_region"),
+        lat=float(fac["lat"]),
+        lng=float(fac["lng"]),
+        coord_precision=str(fac.get("coord_precision") or "unknown"),
+        status=str(fac.get("status") or "Undisclosed"),
+        energized_mw=float(fac["energized_mw"]) if fac.get("energized_mw") is not None else None,
+        peak_planned_mw=float(fac["peak_planned_mw"]) if fac.get("peak_planned_mw") is not None else None,
+        gpu_models=fac.get("gpu_models"),
+        compliance_tags=fac.get("compliance_tags"),
+        official_url=fac.get("official_url"),
+        fit_score=fit_score,
+        sub_scores=FitSubScores(
+            hardware=hw_s,
+            readiness=rd_s,
+            tco=tco_s,
+            compliance=cp_s,
+            trust=tr_s,
+        ),
+        pricing=pricing,
+        tco=tco,
+        reasons=reasons,
+        risks=risks,
+        is_esds_native=str(fac["supply_bucket"]) == "esds_native",
+        has_live_overlay=has_live,
+        provenance_badge=fac.get("provenance_badge"),
+        live_overlay=fac.get("live_overlay"),
+    )
+
+
+def rank_candidates(candidates: list[FacilityMatch], spec: ClientBriefInput) -> list[FacilityMatch]:
+    """Order evaluated facilities, apply the ESDS elevation rule, and set ranks and badges."""
     # Sort primarily by unmodified fit_score
-    candidates.sort(
+    candidates = sorted(
+        candidates,
         key=lambda m: (
             m.fit_score,
             1 if m.is_esds_native else 0,
@@ -1361,13 +1412,15 @@ def run_match(spec: ClientBriefInput, top_k: int = 12) -> MatchResponse:
             esds_top.recommendation_badge = "PRIMARY RECOMMENDED (ESDS NATIVE)"
             candidates.insert(0, esds_top)
 
-    # Assign ranks and contextual badges for partner slots
-    priced_partner_rates = [
+    # Assign ranks and contextual badges for partner slots. "Clean" means a public price.
+    clean_partner_rates = [
         m.pricing.usd_per_gpu_hour
         for m in candidates
-        if not m.is_esds_native and m.pricing.usd_per_gpu_hour is not None
+        if not m.is_esds_native
+        and m.pricing.price_source == "atlas_clean"
+        and m.pricing.usd_per_gpu_hour is not None
     ]
-    best_partner_rate = min(priced_partner_rates) if priced_partner_rates else None
+    best_partner_rate = min(clean_partner_rates) if clean_partner_rates else None
     max_mw = max((m.energized_mw or 0.0 for m in candidates), default=0.0)
 
     for idx, m in enumerate(candidates):
@@ -1377,21 +1430,152 @@ def run_match(spec: ClientBriefInput, top_k: int = 12) -> MatchResponse:
                 m.recommendation_badge = "ESDS NATIVE OPTION"
             elif m.supply_bucket == "turnkey_oem" and spec.ownership_mode == "build_own":
                 m.recommendation_badge = "TURNKEY OEM BUILD"
-            elif best_partner_rate is not None and m.pricing.usd_per_gpu_hour == best_partner_rate:
+            elif (
+                best_partner_rate is not None
+                and m.pricing.price_source == "atlas_clean"
+                and m.pricing.usd_per_gpu_hour == best_partner_rate
+            ):
                 m.recommendation_badge = "LOWEST CLEAN $/HR"
             elif max_mw > 0 and m.energized_mw == max_mw:
                 m.recommendation_badge = "HIGHEST LIVE MW"
+    return candidates
+
+
+def _rank_eligible(
+    spec: ClientBriefInput, sizing: SizingOutput, ctx: MatchContext
+) -> list[FacilityMatch]:
+    return rank_candidates(
+        [
+            evaluate_facility(fac, spec, sizing, ctx)
+            for fac in ctx.facilities
+            if _passes_hard_filter(fac, spec, ctx.residency_scope)
+        ],
+        spec,
+    )
+
+
+@dataclass(frozen=True)
+class ShortlistEvaluation:
+    sizing: SizingOutput
+    matches: list[FacilityMatch]  # shortlist only, in the brief's own rank order
+    in_scope_ids: frozenset[str]
+    unavailable_ids: list[str]  # unknown or captive-intel IDs
+
+
+def evaluate_shortlist(spec: ClientBriefInput, facility_ids: list[str]) -> ShortlistEvaluation:
+    """Evaluate chosen facilities in exactly the order the match results give them.
+
+    The whole market is ranked first, because the ESDS elevation rule depends on the best
+    score in the full list, not the best score in the shortlist. Sites outside the brief's
+    filter keep their score, go last, and carry a risk note.
+    """
+    sizing, ctx = build_match_context(spec)
+    fac_map = {str(f["facility_id"]): f for f in ctx.facilities}
+    wanted = list(dict.fromkeys(facility_ids))
+    unavailable = [
+        fid
+        for fid in wanted
+        if fid not in fac_map or str(fac_map[fid]["supply_bucket"]) == "captive_intel"
+    ]
+    selected = [fid for fid in wanted if fid not in unavailable]
+
+    in_scope = [m for m in _rank_eligible(spec, sizing, ctx) if m.facility_id in selected]
+    in_scope_ids = frozenset(m.facility_id for m in in_scope)
+    outside = [
+        evaluate_facility(fac_map[fid], spec, sizing, ctx)
+        for fid in selected
+        if fid not in in_scope_ids
+    ]
+    outside.sort(key=lambda m: (m.fit_score, m.energized_mw or 0.0), reverse=True)
+    for m in outside:
+        m.risks.insert(0, "Outside this brief's residency, ownership or supply filter.")
+
+    matches = in_scope + outside
+    for idx, m in enumerate(matches, start=1):
+        m.rank = idx
+    return ShortlistEvaluation(
+        sizing=sizing,
+        matches=matches,
+        in_scope_ids=in_scope_ids,
+        unavailable_ids=unavailable,
+    )
+
+
+def without_wholesale(overlay: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """Copy a live overlay without the partner's wholesale rate."""
+    if overlay is None:
+        return None
+    return {k: v for k, v in overlay.items() if k != "wholesale_usd_hr"}
+
+
+def to_client_view(
+    match: FacilityMatch,
+    sizing: SizingOutput,
+    spec: ClientBriefInput,
+    scenario: Optional[BrokerageSimulationRequest] = None,
+) -> FacilityMatch:
+    """Return a copy that is safe to show a client (decision D1).
+
+    A partner's wholesale rate becomes the ESDS client rate when a brokerage scenario
+    exists, otherwise "Enterprise Quote". TCO is recomputed from that price, because
+    totals, payback and cost of delay would each reveal the wholesale rate.
+    Public list prices are unchanged.
+    """
+    safe = match.model_copy(deep=True)
+    safe.live_overlay = without_wholesale(safe.live_overlay)
+    if safe.pricing.price_source != "partner_verified_live":
+        return safe
+
+    wholesale = safe.pricing.usd_per_gpu_hour
+    client_rate = client_rate_for(wholesale, scenario)
+    if client_rate is not None:
+        safe.pricing.usd_per_gpu_hour = client_rate
+        safe.pricing.pricing_status = "esds_client_rate"
+        safe.pricing.price_source = "esds_client_rate"
+    else:
+        safe.pricing.usd_per_gpu_hour = None
+        safe.pricing.commitment_tier = None
+        safe.pricing.pricing_status = "enterprise_quote"
+        safe.pricing.price_source = "partner_rate_withheld"
+    safe.pricing.offering_id = None
+    safe.tco = compute_facility_tco(
+        sizing=sizing,
+        contract_months=spec.contract_months,
+        pricing=safe.pricing,
+        delay_risk=match.tco.delay_risk_active,
+        delay_reason=match.tco.delay_reason,
+        storage_network_uplift_pct=spec.storage_network_uplift_pct,
+        managed_aiops_pct=spec.managed_aiops_pct,
+    )
+    return safe
+
+
+def client_rate_for(
+    wholesale_usd_hr: Optional[float], scenario: Optional[BrokerageSimulationRequest]
+) -> Optional[float]:
+    """Apply a brokerage scenario's markup to one wholesale rate."""
+    if wholesale_usd_hr is None or scenario is None:
+        return None
+    priced = scenario.model_copy(update={"wholesale_usd_hr": wholesale_usd_hr})
+    return compute_brokerage_margin(priced).effective_client_usd_hr
+
+
+def run_match(spec: ClientBriefInput, top_k: int = 12) -> MatchResponse:
+    """Execute full deterministic matchmaking pipeline without persisting."""
+    sizing, ctx = build_match_context(spec)
+    global_median = ctx.global_median
+    candidates = _rank_eligible(spec, sizing, ctx)
 
     top_matches = candidates[:top_k]
 
     split_plan = _detect_split_plan(
         spec=spec,
         sizing=sizing,
-        residency_scope=residency_scope,
-        facilities=facilities,
+        residency_scope=ctx.residency_scope,
+        facilities=ctx.facilities,
         ranked_matches=candidates,
-        offerings_by_provider=offerings_by_provider,
-        unmapped_offerings=unmapped_offerings,
+        offerings_by_provider=ctx.offerings_by_provider,
+        unmapped_offerings=load_unmapped_matchable_offerings(),
     )
 
     # Deal value estimate for pipeline radar (uses clean median rate or turnkey total)
@@ -1421,8 +1605,8 @@ def run_match(spec: ClientBriefInput, top_k: int = 12) -> MatchResponse:
         contract_months=spec.contract_months,
         cluster_power_mw=sizing.cluster_power_mw,
         global_clean_median_usd_hr=global_median,
-        global_clean_min_usd_hr=global_min,
-        global_on_demand_median_usd_hr=global_od_median,
+        global_clean_min_usd_hr=ctx.global_min,
+        global_on_demand_median_usd_hr=ctx.global_od_median,
         turnkey_capex_usd=turnkey_capex,
         turnkey_colocation_opex_usd=turnkey_opex,
         turnkey_total_usd=turnkey_total,
@@ -1448,4 +1632,5 @@ def run_match(spec: ClientBriefInput, top_k: int = 12) -> MatchResponse:
         split_plan=split_plan,
         tco_summary=tco_summary,
         created_at=utc_now_iso(),
+        spec=spec,
     )

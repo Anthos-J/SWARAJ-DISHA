@@ -8,16 +8,20 @@ from typing import Any, Optional
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 
 from backend.db import get_state_conn
-from backend.engine import run_match
-from backend.rfp_parser import parse_brief
+from backend.engine import client_rate_for, evaluate_shortlist, run_match, to_client_view
+from backend.rfp_parser import MAX_PDF_BYTES, PdfLimitError, parse_brief
 from backend.schemas import (
     ClientBriefInput,
+    CompareEvaluateRequest,
+    CompareResponse,
+    CompareRow,
     MatchResponse,
     ParsedBriefResponse,
     SavedBriefSummary,
 )
 
 router = APIRouter(prefix="/api/briefs", tags=["matchmaking"])
+compare_router = APIRouter(prefix="/api/compare", tags=["matchmaking"])
 
 
 @router.post("/parse", response_model=ParsedBriefResponse)
@@ -36,12 +40,16 @@ async def parse_client_brief(
             is_confidential=bool(body.get("is_confidential", False)),
         )
 
-    pdf_bytes = await file.read() if file is not None else None
-    return parse_brief(
-        raw_text=raw_text,
-        pdf_bytes=pdf_bytes,
-        is_confidential=is_confidential,
-    )
+    # Read one byte past the limit, so an oversized upload is never held in memory whole
+    pdf_bytes = await file.read(MAX_PDF_BYTES + 1) if file is not None else None
+    try:
+        return parse_brief(
+            raw_text=raw_text,
+            pdf_bytes=pdf_bytes,
+            is_confidential=is_confidential,
+        )
+    except PdfLimitError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
 
 
 @router.post("/match", response_model=MatchResponse)
@@ -77,6 +85,47 @@ def match_client_brief(spec: ClientBriefInput) -> MatchResponse:
             ),
         )
     return result
+
+
+@compare_router.post("/evaluate", response_model=CompareResponse)
+def evaluate_comparison(req: CompareEvaluateRequest) -> CompareResponse:
+    """Score and price a shortlist with the match engine, for the comparison page.
+
+    The client view withholds partner wholesale rates. Facilities that no longer exist, or
+    are captive intel, are listed in `unavailable_facility_ids` so a saved shortlist that
+    contains a rolled-back site still loads.
+    """
+    spec = req.to_brief()
+    result = evaluate_shortlist(spec, req.facility_ids)
+    rows: list[CompareRow] = []
+    for m in result.matches:
+        client = to_client_view(m, result.sizing, spec, req.brokerage_scenario)
+        is_live = m.pricing.price_source == "partner_verified_live"
+        rows.append(
+            CompareRow(
+                match=m if req.view == "brokerage" else client,
+                in_brief_scope=m.facility_id in result.in_scope_ids,
+                client_rate_usd_hr=(
+                    client_rate_for(m.pricing.usd_per_gpu_hour, req.brokerage_scenario)
+                    if is_live
+                    else None
+                ),
+                client_total_usd=(
+                    client.tco.total_rental_usd if is_live and req.brokerage_scenario else None
+                ),
+            )
+        )
+    turnkey = result.matches[0].tco if result.matches else None
+    return CompareResponse(
+        view=req.view,
+        sizing=result.sizing,
+        contract_months=spec.contract_months,
+        turnkey_capex_usd=turnkey.turnkey_capex_usd if turnkey else None,
+        turnkey_colocation_opex_usd=turnkey.turnkey_colocation_opex_usd if turnkey else None,
+        turnkey_total_usd=turnkey.turnkey_total_usd if turnkey else None,
+        rows=rows,
+        unavailable_facility_ids=result.unavailable_ids,
+    )
 
 
 @router.get("")

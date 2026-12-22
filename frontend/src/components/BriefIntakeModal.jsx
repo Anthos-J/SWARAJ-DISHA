@@ -21,6 +21,13 @@ const DEFAULT_FORM = {
   contract_months: 36,
 };
 
+const MAX_PDF_BYTES = 10 * 1024 * 1024; // the server enforces the same limit
+
+function parserLabel(parsed) {
+  if (parsed.parser_mode !== 'llm') return 'built-in rules on this server (no external AI)';
+  return `${parsed.parser_provider === 'gemini' ? 'Google Gemini' : 'Groq'} (external AI)`;
+}
+
 export default function BriefIntakeModal() {
   const {
     briefModalOpen,
@@ -42,12 +49,12 @@ export default function BriefIntakeModal() {
 
   if (!briefModalOpen) return null;
 
-  const runMatchWithSpec = async (specPayload) => {
+  const runMatchWithSpec = async (specPayload, parser = null) => {
     setBusy(true);
     setError(null);
     try {
       const result = await api.matchBrief(specPayload);
-      setActiveMatch(result);
+      setActiveMatch({ ...result, parser });
       setMatchRailOpen(true);
       setActiveView('map');
       setBriefModalOpen(false);
@@ -96,7 +103,7 @@ export default function BriefIntakeModal() {
         compliance_required: (parsed.spec.compliance_required || []).join(', '),
       });
       setParserBanner(
-        `Parsed via ${parsed.parser_mode} (${parsed.parser_provider}). Review & launch match.`
+        [`Read by ${parserLabel(parsed)}. Check the fields, then run the match.`, ...(parsed.warnings || [])].join(' ')
       );
       setTab('form');
     } catch (err) {
@@ -120,7 +127,10 @@ export default function BriefIntakeModal() {
       } else {
         parsed = await api.parseBriefJson(rawText, isConfidential);
       }
-      await runMatchWithSpec({ ...parsed.spec, raw_input_text: rawText || parsed.extracted_text_preview });
+      await runMatchWithSpec(
+        { ...parsed.spec, raw_input_text: rawText || parsed.extracted_text_preview },
+        parserLabel(parsed)
+      );
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -258,7 +268,7 @@ export default function BriefIntakeModal() {
                   {pdfFile ? (
                     <span className="text-ivory font-medium">{pdfFile.name}</span>
                   ) : (
-                    <span>Attach optional RFP PDF</span>
+                    <span>Attach optional RFP PDF (up to 10 MB, 100 pages)</span>
                   )}
                 </span>
                 <span className="flex items-center gap-1 rounded border border-hairline bg-panel px-2 py-1 text-[11px] text-ivory">
@@ -268,7 +278,17 @@ export default function BriefIntakeModal() {
                   type="file"
                   accept="application/pdf,.pdf"
                   className="hidden"
-                  onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    e.target.value = '';
+                    if (file && file.size > MAX_PDF_BYTES) {
+                      setPdfFile(null);
+                      setError('PDF is larger than the 10 MB limit.');
+                      return;
+                    }
+                    setError(null);
+                    setPdfFile(file);
+                  }}
                 />
               </label>
 
@@ -335,7 +355,10 @@ export default function BriefIntakeModal() {
                   onChange={(e) => setForm({ ...form, requested_gpu: e.target.value })}
                 >
                   <option value="">Auto-Select</option>
-                  {['B300', 'GB300', 'B200', 'GB200', 'H200', 'H100 SXM', 'MI355X', 'MI350X', 'MI300X', 'A100 80GB'].map((g) => (
+                  {withCurrent(
+                    ['B300', 'GB300', 'B200', 'GB200', 'H200', 'GH200', 'H100 SXM', 'MI355X', 'MI350X', 'MI325X', 'MI300X', 'A100 80GB', 'L40S'],
+                    form.requested_gpu
+                  ).map((g) => (
                     <option key={g} value={g}>
                       {g}
                     </option>
@@ -422,6 +445,11 @@ export default function BriefIntakeModal() {
       </div>
     </div>
   );
+}
+
+// A parsed GPU outside the list must stay selected, not silently show another one
+function withCurrent(options, current) {
+  return !current || options.includes(current) ? options : [current, ...options];
 }
 
 function Field({ label, children }) {

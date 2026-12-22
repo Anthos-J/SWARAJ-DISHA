@@ -16,7 +16,9 @@ async function request(path, options = {}) {
     } catch {
       // ignore json parse failure
     }
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = resp.status;
+    throw error;
   }
   return resp.json();
 }
@@ -34,7 +36,9 @@ export const api = {
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return request(`/api/map${suffix}`);
   },
-  getFacility: (id) => request(`/api/facilities/${encodeURIComponent(id)}`),
+  // Partner wholesale rates are returned only when the internal Brokerage Desk asks for them
+  getFacility: (id, { includeWholesale = false } = {}) =>
+    request(`/api/facilities/${encodeURIComponent(id)}${includeWholesale ? '?include_wholesale=true' : ''}`),
   getProviders: (params = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
@@ -61,6 +65,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(spec),
     }),
+  compareEvaluate: (payload) =>
+    request('/api/compare/evaluate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   listBriefs: () => request('/api/briefs'),
   getBrief: (briefId) => request(`/api/briefs/${encodeURIComponent(briefId)}`),
   createRFQ: (payload) =>
@@ -70,6 +79,8 @@ export const api = {
     }),
   listRFQs: () => request('/api/rfq/list'),
   getRFQ: (rfqId) => request(`/api/rfq/${encodeURIComponent(rfqId)}`),
+  closeRFQ: (rfqId) =>
+    request(`/api/rfq/${encodeURIComponent(rfqId)}/close`, { method: 'POST' }),
   getVendorRFQ: (token) => request(`/api/rfq/token/${encodeURIComponent(token)}`),
   submitVendorQuote: (token, payload) =>
     request(`/api/rfq/token/${encodeURIComponent(token)}/quote`, {
@@ -83,12 +94,13 @@ export const api = {
     }),
   getDemandRadar: () => request('/api/analytics/demand-radar'),
   getAttribution: () => request('/api/attribution'),
-  evaluateQuote: (payload) =>
-    request('/api/pricing/evaluate-quote', {
+  checkPartnerPrice: (payload) =>
+    request('/api/partners/price-check', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
   getPricingModelStats: () => request('/api/pricing/model-stats'),
+  getBrokerageDefaults: () => request('/api/brokerage/defaults'),
   simulateBrokerage: (payload) =>
     request('/api/brokerage/simulate', {
       method: 'POST',
@@ -123,7 +135,9 @@ export const api = {
       body: JSON.stringify(payload),
     });
     if (!resp.ok) {
-      throw new Error(`Export failed: ${resp.status}`);
+      const body = await resp.json().catch(() => null);
+      const detail = typeof body?.detail === 'string' ? body.detail : `error ${resp.status}`;
+      throw new Error(`Export failed: ${detail}`);
     }
     const blob = await resp.blob();
     const url = window.URL.createObjectURL(blob);

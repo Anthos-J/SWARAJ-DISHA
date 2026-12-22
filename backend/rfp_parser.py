@@ -14,9 +14,22 @@ from pypdf import PdfReader
 from backend.schemas import ClientBriefInput, ParsedBriefResponse
 
 
+MAX_PDF_BYTES = 10 * 1024 * 1024
+MAX_PDF_PAGES = 100
+
+
+class PdfLimitError(ValueError):
+    """Raised when an uploaded PDF is too large to parse safely."""
+
+
 def extract_text_from_pdf(pdf_bytes: bytes) -> str:
     """Extract text content from an uploaded PDF file using pypdf."""
+    if len(pdf_bytes) > MAX_PDF_BYTES:
+        raise PdfLimitError(f"PDF is larger than the {MAX_PDF_BYTES // (1024 * 1024)} MB limit.")
     reader = PdfReader(io.BytesIO(pdf_bytes))
+    page_count = len(reader.pages)
+    if page_count > MAX_PDF_PAGES:
+        raise PdfLimitError(f"PDF has {page_count} pages; the limit is {MAX_PDF_PAGES}.")
     chunks: list[str] = []
     for page in reader.pages:
         try:
@@ -279,6 +292,8 @@ def parse_brief(
                 combined_parts.append(pdf_text)
             else:
                 warnings.append("PDF contained no extractable text (possibly scanned image).")
+        except PdfLimitError:
+            raise
         except Exception as exc:
             warnings.append(f"PDF text extraction warning: {exc}")
 
@@ -287,8 +302,11 @@ def parse_brief(
         combined = "Enterprise AI cluster requirement"
         warnings.append("Empty brief text supplied; populated baseline defaults.")
 
-    # Attempt optional LLM parsers first
-    for provider_name, fn in (("gemini", _try_gemini_parse), ("groq", _try_groq_parse)):
+    # Attempt optional LLM parsers first. Confidential text never leaves this server.
+    llm_parsers = () if is_confidential else (("gemini", _try_gemini_parse), ("groq", _try_groq_parse))
+    if is_confidential:
+        warnings.append("Confidential brief: parsed on this server only, no external AI used.")
+    for provider_name, fn in llm_parsers:
         try:
             parsed = fn(combined, is_confidential)
             if parsed is not None:

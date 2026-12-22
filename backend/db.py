@@ -19,6 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Generator
 
+from backend import config as _config  # noqa: F401  (loads .env before the paths below)
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ATLAS_DB_PATH = Path(os.getenv("ATLAS_DB_PATH", str(REPO_ROOT / "data" / "processed" / "atlas.db")))
 STATE_DB_PATH = Path(os.getenv("STATE_DB_PATH", str(REPO_ROOT / "backend" / "app_state.db")))
@@ -84,6 +86,14 @@ def apply_provider_display_override(provider: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def _add_missing_columns(conn: sqlite3.Connection, table: str, columns: dict[str, str]) -> None:
+    """Add columns only when absent, so existing runtime data is always kept."""
+    present = {str(r["name"]) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    for name, sql_type in columns.items():
+        if name not in present:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
+
+
 def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
     """Create app_state.db tables idempotently and optionally seed sample briefs."""
     with get_state_conn(db_path) as conn:
@@ -128,6 +138,9 @@ def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
                 vendor_notes TEXT,
                 status TEXT NOT NULL DEFAULT 'pending',
                 updated_at TEXT NOT NULL,
+                site_name TEXT,
+                country TEXT,
+                supply_bucket TEXT,
                 FOREIGN KEY (rfq_id) REFERENCES rfq_packs(rfq_id) ON DELETE CASCADE
             );
 
@@ -208,7 +221,18 @@ def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
                 FOREIGN KEY (submission_id) REFERENCES partner_submissions(submission_id)
             );
             CREATE INDEX IF NOT EXISTS idx_lfo_provider ON live_facility_overlays(provider_id);
+
+            CREATE TABLE IF NOT EXISTS id_counters (
+                name TEXT PRIMARY KEY,
+                last_value INTEGER NOT NULL
+            );
             """
+        )
+        # Databases created before Stage 0 lack the site details captured at dispatch time.
+        _add_missing_columns(
+            conn,
+            "rfq_dispatches",
+            {"site_name": "TEXT", "country": "TEXT", "supply_bucket": "TEXT"},
         )
 
     if seed:
@@ -368,24 +392,32 @@ NON_MATCHABLE_BUCKETS: frozenset[str] = frozenset(
 
 
 def next_live_facility_id(conn: sqlite3.Connection) -> str:
-    """Allocate deterministic unused LIVE_{seq:03d} facility ID."""
-    rows = conn.execute(
-        "SELECT facility_id FROM live_facility_overlays WHERE facility_id LIKE 'LIVE_%'"
-    ).fetchall()
-    max_seq = 0
-    for r in rows:
-        fid = str(r["facility_id"] or "")
-        m = re.match(r"^LIVE_(\d+)$", fid)
-        if m:
-            max_seq = max(max_seq, int(m.group(1)))
-    seq = max_seq + 1
-    candidate = f"LIVE_{seq:03d}"
-    while conn.execute(
-        "SELECT 1 FROM live_facility_overlays WHERE facility_id = ?", (candidate,)
-    ).fetchone():
-        seq += 1
-        candidate = f"LIVE_{seq:03d}"
-    return candidate
+    """Allocate the next LIVE_{seq:03d} facility ID. A number is never issued twice.
+
+    The last issued number lives in `id_counters`, so rolling back an overlay does not
+    free its ID. Older databases have no counter row, so every table that can still
+    mention a LIVE_* ID is checked as well.
+    """
+    row = conn.execute(
+        "SELECT last_value FROM id_counters WHERE name = 'live_facility'"
+    ).fetchone()
+    last_seq = int(row["last_value"]) if row else 0
+    for table in ("live_facility_overlays", "rfq_dispatches", "partner_submissions"):
+        for r in conn.execute(
+            f"SELECT DISTINCT facility_id FROM {table} WHERE facility_id LIKE 'LIVE_%'"
+        ).fetchall():
+            m = re.match(r"^LIVE_(\d+)$", str(r["facility_id"]))
+            if m:
+                last_seq = max(last_seq, int(m.group(1)))
+    seq = last_seq + 1
+    conn.execute(
+        """
+        INSERT INTO id_counters (name, last_value) VALUES ('live_facility', ?)
+        ON CONFLICT(name) DO UPDATE SET last_value = excluded.last_value
+        """,
+        (seq,),
+    )
+    return f"LIVE_{seq:03d}"
 
 
 def make_live_provider_id(provider_name: str, fallback_suffix: str = "") -> str:
@@ -519,14 +551,11 @@ def load_merged_facilities(
             canon_bucket = str(ov.get("supply_bucket") or "neocloud")
             canon_matchable = 0 if canon_bucket in NON_MATCHABLE_BUCKETS else 1
             priority_tier = 2 if canon_matchable == 1 else 3
+            # A partner's wholesale rate is not a clean public price, so it never fills these.
             clean_cnt = 0
-            min_clean = ov.get("wholesale_usd_hr")
+            min_clean = None
             min_h100 = None
-            min_bw = (
-                ov.get("wholesale_usd_hr")
-                if str(ov.get("available_gpu_model") or "").upper() in {"B200", "B300", "GB200", "GB300"}
-                else None
-            )
+            min_bw = None
             has_bw = (
                 1
                 if any(
@@ -573,7 +602,7 @@ def load_merged_facilities(
             "data_source": "Partner-Verified Live Overlay (app_state.db)",
             "verified_date": str(ov.get("approved_at") or "")[:10] or None,
             "clean_offering_count": clean_cnt,
-            "min_clean_usd_hr": min_clean if min_clean is not None else ov.get("wholesale_usd_hr"),
+            "min_clean_usd_hr": min_clean,
             "min_h100_usd_hr": min_h100,
             "min_blackwell_usd_hr": min_bw,
             "has_blackwell": has_bw,

@@ -259,6 +259,8 @@ export default function PricingDirectory() {
                         {!p.has_map_pin && p.supply_bucket !== 'captive_intel' && (
                           <a
                             href={`/partner-claim?provider_id=${encodeURIComponent(p.provider_id)}`}
+                            target="_blank"
+                            rel="noreferrer"
                             className="whitespace-nowrap rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
                           >
                             Map / Claim

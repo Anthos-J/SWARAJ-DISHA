@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Lock, ShieldCheck, Zap } from 'lucide-react';
 import { api } from '../api/client';
+import { formatInterconnect } from '../utils/formatters';
+
+const INTERCONNECT_OPTIONS = ['unverified_confirm_rfq', 'InfiniBand', 'NVLink', 'RoCE / Ethernet'];
+const COMMITMENT_OPTIONS = ['3-Year Reserved', '2-Year Reserved', '1-Year Reserved', 'On-Demand / Flexible'];
+const numText = (v) => (v != null ? String(v) : '');
 
 export default function VendorQuotePage({ token }) {
   const [rfq, setRfq] = useState(null);
@@ -9,13 +14,14 @@ export default function VendorQuotePage({ token }) {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // Nothing is prefilled: a value the supplier did not type must never look like a commitment
   const [form, setForm] = useState({
-    quoted_usd_hr: '4.75',
-    commitment_offered: '3-Year Reserved',
-    handover_weeks: '6',
-    sla_uptime_pct: '99.95',
-    spare_node_pct: '5',
-    interconnect_confirmed: 'InfiniBand NDR 400Gbps',
+    quoted_usd_hr: '',
+    commitment_offered: '',
+    handover_weeks: '',
+    sla_uptime_pct: '',
+    spare_node_pct: '',
+    interconnect_confirmed: 'unverified_confirm_rfq',
     vendor_notes: '',
   });
 
@@ -28,11 +34,11 @@ export default function VendorQuotePage({ token }) {
         if (data.existing_quote) {
           setForm({
             quoted_usd_hr: String(data.existing_quote.quoted_usd_hr),
-            commitment_offered: data.existing_quote.commitment_offered || '3-Year Reserved',
-            handover_weeks: String(data.existing_quote.handover_weeks ?? 6),
-            sla_uptime_pct: String(data.existing_quote.sla_uptime_pct ?? 99.95),
-            spare_node_pct: String(data.existing_quote.spare_node_pct ?? 5),
-            interconnect_confirmed: data.existing_quote.interconnect_confirmed || '',
+            commitment_offered: data.existing_quote.commitment_offered || '',
+            handover_weeks: numText(data.existing_quote.handover_weeks),
+            sla_uptime_pct: numText(data.existing_quote.sla_uptime_pct),
+            spare_node_pct: numText(data.existing_quote.spare_node_pct),
+            interconnect_confirmed: data.existing_quote.interconnect_confirmed || 'unverified_confirm_rfq',
             vendor_notes: data.existing_quote.vendor_notes || '',
           });
         }
@@ -51,7 +57,7 @@ export default function VendorQuotePage({ token }) {
         commitment_offered: form.commitment_offered,
         handover_weeks: Number(form.handover_weeks),
         sla_uptime_pct: Number(form.sla_uptime_pct),
-        spare_node_pct: Number(form.spare_node_pct),
+        spare_node_pct: form.spare_node_pct !== '' ? Number(form.spare_node_pct) : null,
         interconnect_confirmed: form.interconnect_confirmed,
         vendor_notes: form.vendor_notes || null,
       });
@@ -125,6 +131,22 @@ export default function VendorQuotePage({ token }) {
             <SpecCell label="Contract Term" value={`${snap.contract_months} mo`} />
             <SpecCell label="Target Handover" value={`${snap.timeline_weeks} wks`} />
           </div>
+          <div className="space-y-1 text-xs text-muted">
+            <div>
+              Compliance required:{' '}
+              <strong className="text-ivory">{snap.compliance_required?.join(', ') || 'None specified'}</strong>
+            </div>
+            {snap.residency_country && (
+              <div>
+                Data residency: <strong className="text-ivory">{snap.residency_country}</strong>
+              </div>
+            )}
+            {snap.supplier_notes && (
+              <div className="whitespace-pre-wrap">
+                Notes from ESDS: <span className="text-ivory">{snap.supplier_notes}</span>
+              </div>
+            )}
+          </div>
           {snap.mandatory_rfq_checklist?.length > 0 && (
             <div className="pt-2 border-t border-hairline">
               <div className="mb-1.5 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-champagne">
@@ -149,12 +171,7 @@ export default function VendorQuotePage({ token }) {
             <p className="text-xs text-emerald-800 dark:text-emerald-200">
               Your quote of <strong className="font-mono">${Number(form.quoted_usd_hr).toFixed(2)}/GPU-hr</strong> ({form.commitment_offered}) is now live inside the ESDS Deal Room.
             </p>
-            <a
-              href="/"
-              className="mt-3 inline-block rounded-lg border border-hairline bg-panel px-4 py-2 text-xs text-ivory hover:border-champagne/50"
-            >
-              Return to Global AI Factory Atlas
-            </a>
+            <p className="text-xs text-muted">You can close this page. Reopen your link to update the quote while the RFQ is open.</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="rounded-2xl border border-hairline bg-panel p-5 space-y-4">
@@ -173,6 +190,8 @@ export default function VendorQuotePage({ token }) {
                   required
                   type="number"
                   step="0.01"
+                  min="0.01"
+                  max="500"
                   className="h-10 w-full rounded-lg border border-hairline bg-obsidian px-3 font-mono text-sm text-ivory focus:border-champagne/60 focus:outline-none"
                   value={form.quoted_usd_hr}
                   onChange={(e) => setForm({ ...form, quoted_usd_hr: e.target.value })}
@@ -181,14 +200,15 @@ export default function VendorQuotePage({ token }) {
               <label className="space-y-1">
                 <span className="text-xs text-muted">Commitment Offered</span>
                 <select
+                  required
                   className="h-10 w-full rounded-lg border border-hairline bg-obsidian px-3 text-sm text-ivory focus:border-champagne/60 focus:outline-none"
                   value={form.commitment_offered}
                   onChange={(e) => setForm({ ...form, commitment_offered: e.target.value })}
                 >
-                  <option value="3-Year Reserved">3-Year Reserved</option>
-                  <option value="2-Year Reserved">2-Year Reserved</option>
-                  <option value="1-Year Reserved">1-Year Reserved</option>
-                  <option value="On-Demand / Flexible">On-Demand / Flexible</option>
+                  <option value="" disabled>Select a commitment</option>
+                  {withCurrent(COMMITMENT_OPTIONS, form.commitment_offered).map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
                 </select>
               </label>
               <label className="space-y-1">
@@ -196,6 +216,9 @@ export default function VendorQuotePage({ token }) {
                 <input
                   required
                   type="number"
+                  min="0"
+                  max="260"
+                  step="1"
                   className="h-10 w-full rounded-lg border border-hairline bg-obsidian px-3 font-mono text-sm text-ivory focus:border-champagne/60 focus:outline-none"
                   value={form.handover_weeks}
                   onChange={(e) => setForm({ ...form, handover_weeks: e.target.value })}
@@ -206,32 +229,37 @@ export default function VendorQuotePage({ token }) {
                 <input
                   required
                   type="number"
-                  step="0.01"
+                  step="any"
+                  min="50"
+                  max="100"
                   className="h-10 w-full rounded-lg border border-hairline bg-obsidian px-3 font-mono text-sm text-ivory focus:border-champagne/60 focus:outline-none"
                   value={form.sla_uptime_pct}
                   onChange={(e) => setForm({ ...form, sla_uptime_pct: e.target.value })}
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-xs text-muted">Spare Node Ratio (%)</span>
+                <span className="text-xs text-muted">Spare Node Ratio (%, optional)</span>
                 <input
-                  required
                   type="number"
-                  step="0.25"
+                  step="any"
+                  min="0"
+                  max="50"
                   className="h-10 w-full rounded-lg border border-hairline bg-obsidian px-3 font-mono text-sm text-ivory focus:border-champagne/60 focus:outline-none"
                   value={form.spare_node_pct}
                   onChange={(e) => setForm({ ...form, spare_node_pct: e.target.value })}
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-xs text-muted">Confirmed Interconnect Fabric</span>
-                <input
-                  required
-                  placeholder="e.g. InfiniBand NDR 400Gbps / NVLink"
+                <span className="text-xs text-muted">Interconnect Fabric</span>
+                <select
                   className="h-10 w-full rounded-lg border border-hairline bg-obsidian px-3 text-sm text-ivory focus:border-champagne/60 focus:outline-none"
                   value={form.interconnect_confirmed}
                   onChange={(e) => setForm({ ...form, interconnect_confirmed: e.target.value })}
-                />
+                >
+                  {withCurrent(INTERCONNECT_OPTIONS, form.interconnect_confirmed).map((ic) => (
+                    <option key={ic} value={ic}>{formatInterconnect(ic)}</option>
+                  ))}
+                </select>
               </label>
             </div>
             <label className="block space-y-1">
@@ -239,7 +267,7 @@ export default function VendorQuotePage({ token }) {
               <textarea
                 rows={3}
                 className="w-full rounded-lg border border-hairline bg-obsidian p-3 text-xs text-ivory focus:border-champagne/60 focus:outline-none"
-                placeholder="Liquid-cooling readiness, dedicated pod location, milestone payment schedule..."
+                placeholder="Fabric speed (e.g. NDR 400Gbps), liquid-cooling readiness, dedicated pod location, milestone payment schedule..."
                 value={form.vendor_notes}
                 onChange={(e) => setForm({ ...form, vendor_notes: e.target.value })}
               />
@@ -256,6 +284,11 @@ export default function VendorQuotePage({ token }) {
       </div>
     </div>
   );
+}
+
+// Keep an earlier free-text answer selectable when a supplier updates a quote
+function withCurrent(options, current) {
+  return !current || options.includes(current) ? options : [current, ...options];
 }
 
 function SpecCell({ label, value }) {

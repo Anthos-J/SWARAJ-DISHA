@@ -51,18 +51,25 @@ $env:VITE_API_URL = "http://127.0.0.1:8010"; npm.cmd run dev -- --port 5173 --ho
 9. **TCO Commitment Priority Chain:** `reserved_3yr_plus → reserved_2yr → reserved_1yr → reserved_short → reserved_unspecified → on_demand`.
 10. **FastAPI Route Ordering:** In `backend/routers/deal_routes.py`, register `/api/rfq/list` and `/api/rfq/token/{token}` **before** `/api/rfq/{rfq_id}`.
 11. **Mandatory Footer Attribution:** Always display `Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · ESDS` sourced from `/api/attribution`.
+12. **One evaluation path:** Score and price a site only through `engine.evaluate_facility` / `rank_candidates` / `evaluate_shortlist`. Never re-implement scoring, pricing or TCO in the exporter or the frontend.
+13. **Partner wholesale is internal:** Never put it in `/api/map`, provider prices, client-mode screens, or BoQ sheets 1–3. Use `engine.to_client_view`. The dossier returns it only with `?include_wholesale=true` (Brokerage Desk). This is a display rule, not access control, until Phase 3.
+14. **Supplier responses:** `/api/rfq/token/*` returns only `SUPPLIER_SPEC_FIELDS` and the supplier's own quote. Never a benchmark, verdict or `internal_notes`. The claim form gets a verdict only (`/api/partners/price-check`).
+15. **Confidential briefs never go to an external LLM.**
+16. **Excel text:** Write external text with `exporter._put`; only this module's own formulas use `_put_formula`.
+17. **Live overlays are per GPU model:** price, stock and fabric apply only when the live GPU fits the brief; spot and indicative rates never drive committed TCO. `LIVE_*` IDs are never reused.
 
 ## 4. Module Boundaries (Phase 1 + Phase 2)
+- `backend/config.py`: loads `.env` and provides `get_fx_rate()`. `backend/db.py` imports it first; keep it that way.
 - `backend/db.py`: RO `atlas.db` URI helper + RW `app_state.db` schema (`client_briefs`, `rfq_packs`, `rfq_dispatches`, `pilot_benchmarks`, `partner_submissions`, `live_facility_overlays`), idempotent 3-brief seed, `next_live_facility_id`, `make_live_provider_id`, and centralized read-time merge `load_merged_facilities(atlas_conn, state_conn)` (always preserving canonical `supply_bucket` and `is_matchable` from `atlas.db`).
 - `backend/schemas.py`: Strict Pydantic v2 request/response models incl. `QuoteEvaluation`, `PricingModelStats`, `BrokerageSimulationRequest`/`Result`, `PartnerSubmissionCreate`, `PartnerReviewRequest`.
 - `backend/pricing_ml.py`: Deterministic in-memory Ridge-on-`log1p` Fair-Market Quote ML evaluator trained from exact **1,021** clean `atlas.db` rows (`is_outlier_flagged = 0`), strict `amcompute_gpu_label` physics join (**327** median-imputed rows), 5-fold CV stats (`R² ≈ 0.776`), and `normalize_commitment_tier`.
 - `backend/engine.py`: 100% deterministic workload compiler, hard filter gate, 5-dim Fit Score, ESDS Native elevation (<= 10.0 pt gap), Partner-Verified Live overlay boosts (`+10` trust, readiness/interconnect/live rate), Hybrid 2-region split detector + GeoJSON arc, 3-year Rent vs Turnkey Build TCO, and `compute_brokerage_margin(req)` (single source of truth for margin-over-revenue GM% & SWARAJ attach stack).
 - `backend/rfp_parser.py`: `pypdf` extraction + optional Gemini/Groq LLM extraction + guaranteed deterministic regex/keyword fallback.
 - `backend/exporter.py`: `openpyxl` styled Commercial BoQ generator (`3` client-safe sheets by default; optional `4th` internal tab `ESDS Brokerage Margin` with live Excel formulas when `brokerage_scenario` is supplied).
-- `backend/routers/`: `map_routes.py`, `match_routes.py`, `deal_routes.py` (`/api/pricing/evaluate-quote`, `/api/pricing/model-stats`, `/api/brokerage/simulate`, `/api/rfq/*`, `/api/benchmarks`, `/api/export/boq`), `partner_routes.py` (`/api/partners/submissions`, `/api/partners/overlays`, approve/reject/delete with `400`/`409`/`422` guards & complete upsert on repeat claims), `analytics_routes.py`.
+- `backend/routers/`: `map_routes.py`, `match_routes.py` (incl. `POST /api/compare/evaluate`), `deal_routes.py` (`/api/brokerage/defaults`, `/api/rfq/{id}/close`, `/api/pricing/evaluate-quote`, `/api/pricing/model-stats`, `/api/brokerage/simulate`, `/api/rfq/*`, `/api/benchmarks`, `/api/export/boq`), `partner_routes.py` (`/api/partners/submissions`, `/api/partners/overlays`, approve/reject/delete with `400`/`409`/`422` guards & complete upsert on repeat claims), `analytics_routes.py`.
 - `frontend/src/`: React 18 + Vite + Tailwind CSS v3 + MapLibre GL JS (**CARTO Positron Light** default + **CARTO Dark Matter** toggle, uniform normal-sized solid pins with ESDS sole green) + Recharts + Lucide icons. Default **Crisp Light** (`#F8FAFC`/`#FFFFFF`/`#E2E8F0`/`#0F172A`) + 1-click **Dark** Onyx & Champagne (`#0C0B0A`/`#161412`/`#D6B472`).
 - **Local Demo Auth Honesty:** `Partner Ops` approvals run in `Internal Demo Mode (ESDS Ops Review)` without enterprise OAuth/OIDC — no fake login screens.
-- `tests/`: `test_data_guardrails.py`, `test_engine.py`, `test_api.py`, `test_phase2.py`.
+- `tests/`: `test_data_guardrails.py`, `test_engine.py`, `test_api.py`, `test_phase2.py`, `test_stage0.py`. `conftest.py` gives every test its own temporary state DB.
 - **Active Local Ports:** Backend runs on `http://127.0.0.1:8010` (fallback because Docker Desktop occupies `8000`). Frontend runs on `http://127.0.0.1:5173` with `VITE_API_URL=http://127.0.0.1:8010`.
 
 ## 5. CORS & SPA Routing

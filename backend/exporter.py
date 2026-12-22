@@ -7,28 +7,17 @@ from datetime import datetime, timezone
 from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from backend.db import get_atlas_conn, get_state_conn, load_merged_facilities
 from backend.engine import (
     HOURS_PER_MONTH,
-    VERIFIED_INTERCONNECTS,
-    _compute_clean_market_benchmarks,
-    _pick_best_clean_offering,
-    _score_compliance,
-    _score_hardware,
-    _score_readiness,
-    _score_tco,
-    _score_trust,
-    _strict_residency_scope,
-    compute_brokerage_margin,
-    compute_facility_tco,
-    load_chip_specs,
-    load_clean_offerings,
-    size_workload,
+    ShortlistEvaluation,
+    evaluate_shortlist,
+    to_client_view,
 )
-from backend.schemas import BOQExportRequest, ClientBriefInput, PricingOption
+from backend.schemas import BOQExportRequest, FacilityMatch, PricingOption
 
 # Onyx & Champagne palette matching the frontend
 HEADER_FILL = PatternFill(start_color="1C1917", end_color="1C1917", fill_type="solid")
@@ -51,6 +40,43 @@ THIN_BORDER = Border(
 )
 
 
+OWNERSHIP_LABELS = {
+    "rent_cloud": "Rent (GPU cloud)",
+    "build_own": "Build and own (OEM + colocation)",
+    "either": "Rent or build",
+}
+PRICING_STATUS_LABELS = {
+    "verified_clean": "Verified Clean",
+    "esds_client_rate": "ESDS Client Rate",
+    "enterprise_quote": "Enterprise Quote",
+}
+
+
+class InvalidShortlistError(ValueError):
+    """Raised when a BoQ asks for facilities that do not exist or are captive intel."""
+
+
+def _put(ws: Any, row: int, column: int, value: Any) -> Any:
+    """Write a value that is never a formula.
+
+    openpyxl turns any string starting with "=" into a live formula. Provider, site and
+    client names come from outside ESDS, so every string goes in as plain text here.
+    """
+    if not isinstance(value, str):
+        return ws.cell(row=row, column=column, value=value)
+    text = ILLEGAL_CHARACTERS_RE.sub("", value)
+    cell = ws.cell(row=row, column=column, value=text)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        cell.data_type = "s"
+        cell.quotePrefix = True
+    return cell
+
+
+def _put_formula(ws: Any, row: int, column: int, formula: str) -> Any:
+    """Write one of this module's own formulas. Never pass external text here."""
+    return ws.cell(row=row, column=column, value=formula)
+
+
 def _auto_fit_columns(ws: Any, min_w: int = 12, max_w: int = 46) -> None:
     for col_idx in range(1, ws.max_column + 1):
         letter = get_column_letter(col_idx)
@@ -64,14 +90,14 @@ def _auto_fit_columns(ws: Any, min_w: int = 12, max_w: int = 46) -> None:
 
 def _write_banner(ws: Any, title: str, subtitle: str, num_cols: int) -> int:
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=num_cols)
-    c1 = ws.cell(row=1, column=1, value=title)
+    c1 = _put(ws, 1, 1, title)
     c1.fill = HEADER_FILL
     c1.font = TITLE_FONT
     c1.alignment = Alignment(horizontal="left", vertical="center", indent=1)
     ws.row_dimensions[1].height = 28
 
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=num_cols)
-    c2 = ws.cell(row=2, column=1, value=subtitle)
+    c2 = _put(ws, 2, 1, subtitle)
     c2.fill = ACCENT_FILL
     c2.font = ACCENT_FONT
     c2.alignment = Alignment(horizontal="left", vertical="center", indent=1)
@@ -81,7 +107,7 @@ def _write_banner(ws: Any, title: str, subtitle: str, num_cols: int) -> int:
 
 def _style_table_header(ws: Any, row_idx: int, headers: list[str]) -> None:
     for col_idx, text in enumerate(headers, start=1):
-        cell = ws.cell(row=row_idx, column=col_idx, value=text)
+        cell = _put(ws, row_idx, col_idx, text)
         cell.fill = HEADER_FILL
         cell.font = HEADER_FONT
         cell.border = THIN_BORDER
@@ -91,110 +117,22 @@ def _style_table_header(ws: Any, row_idx: int, headers: list[str]) -> None:
 
 
 def generate_boq_workbook(req: BOQExportRequest) -> bytes:
-    """Build styled 3-sheet .xlsx Commercial BoQ and return raw bytes."""
-    chip_specs = load_chip_specs()
-    clean_offerings = load_clean_offerings()
-    offerings_by_provider: dict[str, list[dict[str, Any]]] = {}
-    for off in clean_offerings:
-        offerings_by_provider.setdefault(str(off["provider_id"]), []).append(off)
+    """Build styled 3-sheet .xlsx Commercial BoQ and return raw bytes.
 
-    spec = ClientBriefInput(
-        client_name=req.client_name,
-        is_confidential=req.is_confidential,
-        requested_gpu=req.gpu_label,
-        requested_gpu_count=req.gpu_count,
-        contract_months=req.contract_months,
-        timeline_weeks=req.timeline_weeks,
-        compliance_required=req.compliance_required,
-        storage_network_uplift_pct=req.storage_network_uplift_pct,
-        managed_aiops_pct=req.managed_aiops_pct,
-    )
-    sizing = size_workload(spec, chip_specs)
-    residency_scope = _strict_residency_scope(spec)
-    global_median, _, _ = _compute_clean_market_benchmarks(clean_offerings, sizing.selected_gpu)
-
-    with get_atlas_conn() as atlas_conn, get_state_conn() as state_conn:
-        all_merged = load_merged_facilities(atlas_conn, state_conn)
-    fac_map = {str(r["facility_id"]): r for r in all_merged}
-    ordered_facs = [fac_map[fid] for fid in req.facility_ids if fid in fac_map]
-
-    enriched: list[dict[str, Any]] = []
-    for fac in ordered_facs:
-        pid = str(fac["provider_id"])
-        best_off, od_rate = _pick_best_clean_offering(pid, sizing.selected_gpu, offerings_by_provider)
-        clean_cnt = int(fac.get("clean_offering_count") or 0)
-        has_live = bool(fac.get("has_live_overlay"))
-        live_rate = fac.get("live_wholesale_usd_hr") if has_live else None
-        live_ic_raw = str(fac.get("live_interconnect_confirmed") or "unverified_confirm_rfq") if has_live else "unverified_confirm_rfq"
-        live_ic_verified = live_ic_raw if live_ic_raw in VERIFIED_INTERCONNECTS else None
-
-        use_live_price = False
-        effective_off = best_off
-        if has_live and live_rate is not None:
-            base_rate = float(best_off["usd_per_gpu_hour"]) if (best_off and best_off.get("usd_per_gpu_hour") is not None) else None
-            if base_rate is None or float(live_rate) < base_rate:
-                use_live_price = True
-                effective_off = {
-                    "offering_id": fac.get("live_overlay_id"),
-                    "gpu_label": fac.get("live_available_gpu_model") or sizing.selected_gpu,
-                    "commitment_tier": fac.get("live_commitment_offered") or "reserved_3yr_plus",
-                    "usd_per_gpu_hour": float(live_rate),
-                    "interconnect": live_ic_verified or "unverified_confirm_rfq",
-                }
-
-        hw_s, _, hw_k = _score_hardware(fac, spec, sizing.selected_gpu, effective_off)
-        rd_s, _, rd_k, delay_risk, delay_reason = _score_readiness(fac, sizing, spec)
-        tco_s, _, tco_k = _score_tco(fac, spec, effective_off, global_median)
-        cp_s, _, cp_k = _score_compliance(fac, spec, residency_scope)
-        tr_s, _ = _score_trust(fac, clean_cnt)
-        if has_live:
-            tr_s = min(100.0, round(tr_s + 10.0, 1))
-        total = round(0.30 * hw_s + 0.25 * rd_s + 0.20 * tco_s + 0.15 * cp_s + 0.10 * tr_s, 1)
-
-        interconnect = live_ic_verified or (str(effective_off.get("interconnect") or "unverified_confirm_rfq") if effective_off else "unverified_confirm_rfq")
-        if effective_off and effective_off.get("usd_per_gpu_hour") is not None:
-            pricing = PricingOption(
-                offering_id=str(effective_off.get("offering_id")),
-                gpu_label=str(effective_off.get("gpu_label")),
-                commitment_tier=str(effective_off.get("commitment_tier")),
-                usd_per_gpu_hour=round(float(effective_off["usd_per_gpu_hour"]), 4),
-                on_demand_usd_hr=round(od_rate, 4) if od_rate is not None else None,
-                interconnect=interconnect,
-                pricing_status="verified_clean",
-                price_source="partner_verified_live" if use_live_price else "atlas_clean",
-            )
-        else:
-            pricing = PricingOption(
-                gpu_label=sizing.selected_gpu,
-                interconnect=interconnect,
-                pricing_status="enterprise_quote",
-            )
-
-        tco = compute_facility_tco(
-            sizing=sizing,
-            contract_months=req.contract_months,
-            pricing=pricing,
-            delay_risk=delay_risk,
-            delay_reason=delay_reason,
-            storage_network_uplift_pct=req.storage_network_uplift_pct,
-            managed_aiops_pct=req.managed_aiops_pct,
+    Scores, order and prices come from the engine, exactly as the match results show them.
+    Sheets 1-3 are always client-safe; partner wholesale rates appear only on Sheet 4.
+    """
+    spec = req.to_brief()
+    evaluation: ShortlistEvaluation = evaluate_shortlist(spec, req.facility_ids)
+    if evaluation.unavailable_ids:
+        raise InvalidShortlistError(
+            "These facilities cannot be exported (unknown or captive intel): "
+            + ", ".join(evaluation.unavailable_ids)
         )
-        risks = hw_k + rd_k + tco_k + cp_k
-        if sizing.requires_high_speed_fabric and interconnect == "unverified_confirm_rfq":
-            risks.append("Confirm InfiniBand/NVLink via RFQ.")
-
-        enriched.append(
-            {
-                "fac": fac,
-                "pricing": pricing,
-                "tco": tco,
-                "sub": (hw_s, rd_s, tco_s, cp_s, tr_s),
-                "total": total,
-                "risks": risks,
-            }
-        )
-
-    enriched.sort(key=lambda e: e["total"], reverse=True)
+    sizing = evaluation.sizing
+    enriched: list[FacilityMatch] = [
+        to_client_view(m, sizing, spec, req.brokerage_scenario) for m in evaluation.matches
+    ]
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     client_label = req.anonymized_code or ("CONFIDENTIAL CLIENT" if req.is_confidential else req.client_name)
 
@@ -228,31 +166,29 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
         len(s1_headers),
     )
     _style_table_header(ws1, r_idx, s1_headers)
-    for rank, item in enumerate(enriched, start=1):
-        fac = item["fac"]
-        hw_s, rd_s, tco_s, cp_s, tr_s = item["sub"]
+    for rank, m in enumerate(enriched, start=1):
         row_vals = [
-            rank,
-            fac["facility_id"],
-            fac["provider_name"],
-            fac["site_name"],
-            fac["supply_bucket"],
-            fac["country"],
-            fac.get("coord_precision") or "unknown",
-            fac["energized_mw"] if fac["energized_mw"] is not None else "Undisclosed",
-            fac["peak_planned_mw"] if fac["peak_planned_mw"] is not None else "Undisclosed",
-            hw_s,
-            rd_s,
-            tco_s,
-            cp_s,
-            tr_s,
-            item["total"],
-            " | ".join(item["risks"]) if item["risks"] else "None flagged",
+            m.rank,
+            m.facility_id,
+            m.provider_name,
+            m.site_name,
+            m.supply_bucket,
+            m.country,
+            m.coord_precision,
+            m.energized_mw if m.energized_mw is not None else "Undisclosed",
+            m.peak_planned_mw if m.peak_planned_mw is not None else "Undisclosed",
+            m.sub_scores.hardware,
+            m.sub_scores.readiness,
+            m.sub_scores.tco,
+            m.sub_scores.compliance,
+            m.sub_scores.trust,
+            m.fit_score,
+            " | ".join(m.risks) if m.risks else "None flagged",
         ]
         fill = ZEBRA_FILL if rank % 2 == 0 else WHITE_FILL
         cur_row = r_idx + rank
         for c_idx, val in enumerate(row_vals, start=1):
-            cell = ws1.cell(row=cur_row, column=c_idx, value=val)
+            cell = _put(ws1, cur_row, c_idx, val)
             cell.font = BODY_FONT
             cell.fill = fill
             cell.border = THIN_BORDER
@@ -265,7 +201,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
         "Provider / Site",
         "Pricing Status",
         "Commitment Tier",
-        "Clean Rate ($/GPU-hr)",
+        "Rate ($/GPU-hr)",
         "12-Mo Rental ($)",
         "24-Mo Rental ($)",
         "36-Mo Rental ($)",
@@ -282,13 +218,12 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
         len(s2_headers),
     )
     _style_table_header(ws2, r2, s2_headers)
-    for i, item in enumerate(enriched, start=1):
-        fac = item["fac"]
-        p: PricingOption = item["pricing"]
-        t = item["tco"]
+    for i, m in enumerate(enriched, start=1):
+        p: PricingOption = m.pricing
+        t = m.tco
         vals = [
-            f"{fac['provider_name']} — {fac['site_name']}",
-            "Verified Clean" if p.pricing_status == "verified_clean" else "Enterprise Quote",
+            f"{m.provider_name} — {m.site_name}",
+            PRICING_STATUS_LABELS.get(p.pricing_status, "Enterprise Quote"),
             p.commitment_tier or "RFQ",
             p.usd_per_gpu_hour if p.usd_per_gpu_hour is not None else "Enterprise Quote",
             t.rental_12m_usd if t.rental_12m_usd is not None else "Enterprise Quote",
@@ -303,7 +238,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
         fill = ZEBRA_FILL if i % 2 == 0 else WHITE_FILL
         cur_row = r2 + i
         for c_idx, val in enumerate(vals, start=1):
-            cell = ws2.cell(row=cur_row, column=c_idx, value=val)
+            cell = _put(ws2, cur_row, c_idx, val)
             cell.font = BODY_FONT
             cell.fill = fill
             cell.border = THIN_BORDER
@@ -342,6 +277,8 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
         ("Commercial", "Contract Term", f"{req.contract_months} months ({req.contract_months * 730:,} hrs)"),
         ("Commercial", "Target Handover Timeline", f"{req.timeline_weeks} weeks from PO"),
         ("Compliance", "Required Jurisdictions / Tags", ", ".join(req.compliance_required) if req.compliance_required else "Confirm per target country"),
+        ("Compliance", "Data Residency", spec.residency_country or "Not specified"),
+        ("Commercial", "Ownership Mode", OWNERSHIP_LABELS[spec.ownership_mode]),
         ("Mandatory Check", "Interconnect Fabric Verification", "CONFIRM VIA RFQ: InfiniBand NDR/XDR, Spectrum-X RoCEv2, or NVLink domain size (public pricing unverified for 1,012 rows)."),
         ("Mandatory Check", "NCCL Goodput & Thermal SLA", "Require ≥ 24-hr pilot burn-in with NCCL bus bandwidth (GB/s), tokens/sec, and zero thermal throttling."),
         ("Mandatory Check", "Spare Node Ratio & Uptime SLA", "Quote guaranteed spare node % (e.g. 5%+) and contractual uptime SLA (99.9%+)."),
@@ -350,19 +287,16 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
     for i, vals in enumerate(spec_rows, start=1):
         fill = ZEBRA_FILL if i % 2 == 0 else WHITE_FILL
         for c_idx, val in enumerate(vals, start=1):
-            cell = ws3.cell(row=r3 + i, column=c_idx, value=val)
+            cell = _put(ws3, r3 + i, c_idx, val)
             cell.font = BODY_FONT
             cell.fill = fill
             cell.border = THIN_BORDER
             cell.alignment = Alignment(vertical="center", wrap_text=(c_idx == 3))
     _auto_fit_columns(ws3, min_w=18, max_w=72)
 
-    # ── Optional Sheet 4: ESDS Brokerage Margin (INTERNAL ONLY — omitted when None) ──
-    if req.brokerage_scenario is not None:
+    # ── Optional Sheet 4: ESDS Brokerage Margin (INTERNAL ONLY — omitted for client files) ──
+    if req.brokerage_scenario is not None and req.include_internal_sheet:
         scen = req.brokerage_scenario
-        # Ensure single source of truth via backend engine calculation
-        _ = compute_brokerage_margin(scen)
-
         ws4 = wb.create_sheet("ESDS Brokerage Margin")
         s4_cols = 5
         warn_fill = PatternFill(start_color="991B1B", end_color="991B1B", fill_type="solid")
@@ -376,10 +310,11 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
         ws4.row_dimensions[1].height = 26
 
         ws4.merge_cells(start_row=2, start_column=1, end_row=2, end_column=s4_cols)
-        c2 = ws4.cell(
-            row=2,
-            column=1,
-            value=f"ESDS Brokerage Margin & SWARAJ Stack Simulator  |  {scen.gpu_count}× {scen.gpu_label}  |  {scen.contract_months} Months  |  Generated: {today_str}",
+        c2 = _put(
+            ws4,
+            2,
+            1,
+            f"ESDS Brokerage Margin & SWARAJ Stack Simulator  |  {scen.gpu_count}× {scen.gpu_label}  |  {scen.contract_months} Months  |  Generated: {today_str}",
         )
         c2.fill = ACCENT_FILL
         c2.font = ACCENT_FONT
@@ -393,13 +328,15 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             ("Contract Term", scen.contract_months, "Months", "Input", f"{HOURS_PER_MONTH} hrs/mo basis"),
             ("Total GPU-Hours", "=B5*B6*730", "GPU-hrs", "=B5*B6*730", "Billable cluster hours"),
             ("Partner Wholesale Rate", scen.wholesale_usd_hr, "USD/GPU-hr", "Input / Quote", "Verified clean or RFQ quote"),
-            ("FX Rate (USD → INR)", scen.fx_usd_to_inr, "INR/USD", "Input / Env", "Default ₹85/USD"),
+            ("FX Rate (USD → INR)", scen.fx_usd_to_inr, "INR/USD", "Input / Env", "Planning assumption"),
             ("Total Partner Wholesale Cost", "=B7*B8", "USD", "=B7*B8", "Pass-through baseline cost"),
         ]
         for idx, (label, val, unit, src, note) in enumerate(params, start=5):
             fill = ZEBRA_FILL if idx % 2 == 0 else WHITE_FILL
             for c_idx, v in enumerate((label, val, unit, src, note), start=1):
-                cell = ws4.cell(row=idx, column=c_idx, value=v)
+                # Column 2 holds the live values; column 4 only describes the formula.
+                is_formula = c_idx == 2 and isinstance(v, str)
+                cell = _put_formula(ws4, idx, c_idx, v) if is_formula else _put(ws4, idx, c_idx, v)
                 cell.font = Font(name="Calibri", size=10, bold=(idx == 10 and c_idx in (1, 2)), color="1C1917")
                 cell.fill = fill
                 cell.border = THIN_BORDER
@@ -428,8 +365,8 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             ws4.cell(row=r, column=1, value=label)
             ws4.cell(row=r, column=2, value="YES" if enabled else "NO")
             ws4.cell(row=r, column=3, value=pct_dec if enabled else 0.0).number_format = "0.0%"
-            ws4.cell(row=r, column=4, value=f'=IF(B{r}="YES",$B$10*C{r},0)').number_format = "$#,##0.00"
-            ws4.cell(row=r, column=5, value=f"=D{r}*$B$9/10000000").number_format = '"₹"#,##0.00'
+            _put_formula(ws4, r, 4, f'=IF(B{r}="YES",$B$10*C{r},0)').number_format = "$#,##0.00"
+            _put_formula(ws4, r, 5, f"=D{r}*$B$9/10000000").number_format = '"₹"#,##0.00'
             for c_idx in range(1, 6):
                 c = ws4.cell(row=r, column=c_idx)
                 c.font = BODY_FONT
@@ -456,9 +393,9 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             is_key = offset in (2, 3, 6)
             fill = PatternFill(start_color="FEF3C7", end_color="FEF3C7", fill_type="solid") if offset == 6 else (ZEBRA_FILL if offset % 2 == 0 else WHITE_FILL)
             ws4.cell(row=r, column=1, value=lbl)
-            ws4.cell(row=r, column=2, value=v_b).number_format = fmt_b
-            ws4.cell(row=r, column=3, value=v_c).number_format = fmt_c
-            ws4.cell(row=r, column=4, value=f_lbl)
+            _put_formula(ws4, r, 2, v_b).number_format = fmt_b
+            _put_formula(ws4, r, 3, v_c).number_format = fmt_c
+            _put(ws4, r, 4, f_lbl)
             ws4.cell(row=r, column=5, value=note)
             for c_idx in range(1, 6):
                 c = ws4.cell(row=r, column=c_idx)
@@ -476,11 +413,11 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             )
             for idx, item in enumerate(req.brokerage_items, start=1):
                 r = mv_row + idx
-                ws4.cell(row=r, column=1, value=str(item.get("provider_name") or item.get("site_name") or "Vendor"))
-                wh_hr = item.get("wholesale_usd_hr")
-                ws4.cell(row=r, column=2, value=float(wh_hr) if wh_hr is not None else "N/A").number_format = "$#,##0.00"
+                _put(ws4, r, 1, item.provider_name or item.site_name or "Vendor")
+                wh_hr = item.wholesale_usd_hr
+                ws4.cell(row=r, column=2, value=wh_hr if wh_hr is not None else "N/A").number_format = "$#,##0.00"
                 ws4.cell(row=r, column=3, value=f"=B{r}*$B$7" if wh_hr is not None else "N/A").number_format = "$#,##0"
-                ws4.cell(row=r, column=4, value=f"=C{r}*(1+SUM(C13:C17))" if wh_hr is not None else "N/A").number_format = "$#,##0"
+                ws4.cell(row=r, column=4, value=f"=C{r}*(1+SUM($C$13:$C$17))" if wh_hr is not None else "N/A").number_format = "$#,##0"
                 ws4.cell(row=r, column=5, value=f"=(D{r}-C{r})/D{r}" if wh_hr is not None else "N/A").number_format = "0.00%"
                 for c_idx in range(1, 6):
                     ws4.cell(row=r, column=c_idx).border = THIN_BORDER
