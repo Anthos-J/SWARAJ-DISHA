@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   Database,
   Globe2,
+  LogOut,
   Moon,
   Scale,
   Sparkles,
@@ -11,6 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAtlas } from '../state/AtlasContext';
+import { useAuth } from '../state/AuthContext';
 
 const NAV_ITEMS = [
   { id: 'map', label: 'War Room', icon: Globe2 },
@@ -33,6 +35,8 @@ export default function TopNavBar() {
     theme,
     toggleTheme,
   } = useAtlas();
+
+  const { user, isDemo, isOps, signOut } = useAuth();
 
   const kpis = mapData?.meta?.kpis;
   const liveGw = kpis ? (kpis.tracked_live_mw / 1000).toFixed(2) : '—';
@@ -62,7 +66,7 @@ export default function TopNavBar() {
 
         {/* View Switcher */}
         <nav aria-label="Views" className="flex shrink-0 items-center gap-0.5 rounded-lg border border-hairline bg-obsidian p-0.5">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          {NAV_ITEMS.filter((item) => item.id !== 'partners' || isOps).map(({ id, label, icon: Icon }) => {
             const active = activeView === id;
             return (
               <button
@@ -99,7 +103,7 @@ export default function TopNavBar() {
 
       {/* Live KPI Pills + CTA */}
       <div className="flex shrink-0 items-center gap-1">
-        <div className={`hidden items-center gap-1 ${activeMatch ? 'min-[1400px]:flex' : 'xl:flex'}`}>
+        <div className={`hidden items-center gap-1 ${activeMatch || !isDemo ? 'min-[1400px]:flex' : 'xl:flex'}`}>
           <KpiPill label="Sites" value={kpis?.matchable_sites ?? '—'} />
           <KpiPill label="ESDS" value={kpis?.esds_native_sites ?? '—'} accent="emerald" />
           <KpiPill
@@ -143,6 +147,17 @@ export default function TopNavBar() {
           <Sparkles className="h-3.5 w-3.5" />
           <span className="sr-only sm:not-sr-only">New Brief</span>
         </button>
+
+        {!isDemo && (
+          <button
+            onClick={signOut}
+            title={`Sign out ${user.name}`}
+            aria-label={`Sign out ${user.name}`}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-hairline bg-obsidian text-muted hover:border-champagne hover:text-ivory transition-colors"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        )}
       </div>
     </header>
   );

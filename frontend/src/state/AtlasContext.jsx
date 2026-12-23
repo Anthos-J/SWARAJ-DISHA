@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { api } from '../api/client';
 import { DEFAULT_BROKERAGE_DESK } from '../utils/brokerage';
 import { LATENCY_HUBS } from '../utils/geo';
+import { useAuth } from './AuthContext';
 
 const AtlasContext = createContext(null);
 const SHORTLIST_STORAGE_KEY = 'esds_atlas_shortlist_v1';
@@ -19,6 +20,9 @@ export const DEFAULT_FILTERS = {
 };
 
 export function AtlasProvider({ children }) {
+  const { isOps, isDemo, user } = useAuth();
+  // One saved shortlist per person, so people who share a browser don't see each other's
+  const shortlistKey = isDemo ? SHORTLIST_STORAGE_KEY : `${SHORTLIST_STORAGE_KEY}_${user.user_id}`;
   const [activeView, setActiveView] = useState('map'); // 'map' | 'compare' | 'directory' | 'radar'
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [mapData, setMapData] = useState({ type: 'FeatureCollection', features: [], meta: null });
@@ -57,7 +61,7 @@ export function AtlasProvider({ children }) {
 
   const [shortlistIds, setShortlistIds] = useState(() => {
     try {
-      const saved = localStorage.getItem(SHORTLIST_STORAGE_KEY);
+      const saved = localStorage.getItem(shortlistKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed.slice(0, 5);
@@ -100,13 +104,14 @@ export function AtlasProvider({ children }) {
   const [toast, setToast] = useState(null);
 
   const refreshPendingSubmissions = useCallback(async () => {
+    if (!isOps) return;
     try {
       const res = await api.listPartnerSubmissions('pending_review');
       setPendingSubmissionsCount(Number(res.pending_count ?? res.count ?? 0));
     } catch {
       // ignore
     }
-  }, []);
+  }, [isOps]);
 
   const showToast = useCallback((message, tone = 'info') => {
     setToast({ id: Date.now(), message, tone });
@@ -117,7 +122,7 @@ export function AtlasProvider({ children }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(SHORTLIST_STORAGE_KEY, JSON.stringify(shortlistIds));
+      localStorage.setItem(shortlistKey, JSON.stringify(shortlistIds));
     } catch {
       // ignore
     }

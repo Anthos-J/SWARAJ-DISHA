@@ -16,6 +16,8 @@ from pathlib import Path
 
 _TEST_DIR = Path(tempfile.mkdtemp(prefix="atlas_tests_"))
 os.environ["STATE_DB_PATH"] = str(_TEST_DIR / "session_state.db")
+os.environ["AUTH_MODE"] = "demo"
+os.environ["RFQ_LINK_DAYS"] = "14"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["GROQ_API_KEY"] = ""
 os.environ["USD_TO_INR_RATE"] = "85.0"

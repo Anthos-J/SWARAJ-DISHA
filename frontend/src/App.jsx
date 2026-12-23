@@ -1,8 +1,9 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import ErrorBoundary from './components/ErrorBoundary';
+import { RequireSignIn } from './state/AuthContext';
 
 // Loaded separately, so suppliers and partners never download the map or charts
-const AtlasApp = lazy(() => import('./AtlasShell'));
+const HomePage = lazy(() => import('./components/HomePage'));
 const VendorQuotePage = lazy(() => import('./components/VendorQuotePage'));
 const PartnerClaimPage = lazy(() => import('./components/PartnerClaimPage'));
 
@@ -17,8 +18,12 @@ function pageFor(pathname) {
     }
     return <VendorQuotePage token={token} />;
   }
-  if (/^\/partner-claim\/?$/.test(pathname)) return <PartnerClaimPage />;
-  return <AtlasApp />;
+  // Suppliers use their private link, so only the pages below need an account
+  return (
+    <RequireSignIn>
+      {/^\/partner-claim\/?$/.test(pathname) ? <PartnerClaimPage /> : <HomePage />}
+    </RequireSignIn>
+  );
 }
 
 export default function App() {

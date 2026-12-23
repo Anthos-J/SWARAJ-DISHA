@@ -48,7 +48,7 @@ def row_counts() -> dict[str, int]:
             r[0]
             for r in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type = 'table' "
-                "AND name NOT LIKE 'sqlite_%' AND name != 'id_counters' ORDER BY name"
+                "AND name NOT LIKE 'sqlite_%' AND name NOT IN ('id_counters', 'audit_log') ORDER BY name"
             )
         ]
         return {t: conn.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0] for t in tables}

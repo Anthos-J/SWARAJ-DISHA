@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Optional
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.config import get_fx_rate
 
@@ -469,6 +469,30 @@ class ProposalPDFRequest(ShortlistEvaluationRequest):
     include_esds_wrapper: bool = False
     include_internal_margin: bool = False
     reveal_partner_names: bool = False
+
+
+class ClientDocumentShare(BaseModel):
+    """Share one file with one client. Send either `proposal` (PDF) or `boq` (Excel)."""
+
+    user_id: IdText
+    title: str = Field(..., min_length=1, max_length=160)
+    proposal: Optional[ProposalPDFRequest] = None
+    boq: Optional[BOQExportRequest] = None
+
+    @model_validator(mode="after")
+    def exactly_one_file(self) -> "ClientDocumentShare":
+        if (self.proposal is None) == (self.boq is None):
+            raise ValueError("Send either proposal or boq.")
+        return self
+
+
+class PersonUpdate(BaseModel):
+    """An Ops Admin links a partner to their provider, or turns an account off."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider_id: Optional[IdText] = None
+    is_disabled: bool = False
 
 
 class SovereigntyScorecardRequest(BaseModel):

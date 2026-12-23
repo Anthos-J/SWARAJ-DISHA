@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAtlas } from '../state/AtlasContext';
+import { useAuth } from '../state/AuthContext';
 import {
   COMMITMENT_LABELS,
   PRECISION_LABELS,
@@ -45,6 +46,7 @@ export default function FacilityDossier() {
     theme,
     latencyHub,
   } = useAtlas();
+  const { isOps } = useAuth();
   const isDark = theme === 'dark';
   const showWholesale = deskMode === 'brokerage';
   const [dossier, setDossier] = useState(null);
@@ -553,7 +555,7 @@ export default function FacilityDossier() {
                 Source: <span className="text-ivory">{fac.data_source}</span> · Verified:{' '}
                 <span className="font-mono">{fac.verified_date || '—'}</span>
               </div>
-              {fac.supply_bucket !== 'captive_intel' && (
+              {isOps && fac.supply_bucket !== 'captive_intel' && (
                 <a
                   href={`/partner-claim?facility_id=${encodeURIComponent(fac.facility_id)}`}
                   target="_blank"

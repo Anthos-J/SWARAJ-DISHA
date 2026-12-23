@@ -58,6 +58,31 @@ uv pip compile backend/requirements.txt -o backend/requirements.lock --universal
 
 It asks you to type `RESET`, saves a backup in `backend/backups/`, and works only on `backend/app_state.db`.
 
+## Sign-in and roles
+
+`AUTH_MODE=demo` (the default) has no sign-in and gives everyone every role. Use it only on your own computer.
+
+`AUTH_MODE=oidc` turns on single sign-on with any OpenID Connect provider (for example Entra ID, Okta or Keycloak):
+
+1. At the provider, register a confidential web app. Its redirect address is `<API address>/api/auth/callback`.
+2. Create one group or role for each SWARAJ DISHA role and send them in the ID token.
+3. Fill in the sign-in settings listed in `.env.example`, then start the backend. It refuses to start if a value is missing or unsafe.
+
+| Role | Can do |
+| :--- | :--- |
+| Presales | Atlas, matching, comparison, RFQs, exports and sharing files with clients |
+| Ops Admin | Everything Presales can, plus partner approvals, people, freshness checks and the audit log |
+| Partner | Submit capacity for their own provider and see their own submissions |
+| Client Viewer | Download files shared with them |
+
+- Suppliers never sign in. Each one has a private quote link that expires after `RFQ_LINK_DAYS` (14 by default) and can be withdrawn or renewed.
+- An Ops Admin links a partner to their provider in Partner Ops → People, after the partner's first sign-in.
+- Two different ESDS people must agree before partner capacity goes live. In demo mode one click is enough.
+- Role changes at the provider apply at the next sign-in. To cut access at once, use Partner Ops → People → Turn off.
+- The app and the API must share a site (for example `disha.example.com` and `api.example.com`), or the browser drops the session cookie.
+
+This does not make the app ready for the internet. TLS, rate limits, PostgreSQL and a security test come in Phase 3B.
+
 ## Docker Compose
 
 ```bash

@@ -1,5 +1,8 @@
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 
+// Sent when the server says the session has ended, so the app can ask the user to sign in again
+export const SIGNED_OUT_EVENT = 'swaraj:signed-out';
+
 // Validation errors arrive as a list; show the field and the reason, not raw JSON
 function detailText(detail) {
   if (typeof detail === 'string') return detail;
@@ -11,7 +14,7 @@ function detailText(detail) {
 
 async function send(url, options) {
   try {
-    return await fetch(url, options);
+    return await fetch(url, { ...options, credentials: 'include' });
   } catch {
     throw new Error('Cannot reach the server. Check that it is running, then try again.');
   }
@@ -33,6 +36,7 @@ async function request(path, options = {}) {
     } catch {
       // ignore json parse failure
     }
+    if (resp.status === 401) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     const error = new Error(detail);
     error.status = resp.status;
     throw error;
@@ -41,15 +45,17 @@ async function request(path, options = {}) {
 }
 
 async function download(path, payload, filename) {
-  const resp = await send(`${API_BASE}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
+  const resp = await send(
+    `${API_BASE}${path}`,
+    payload
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+      : {}
+  );
   if (!resp.ok) {
+    if (resp.status === 401) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     const body = await resp.json().catch(() => null);
     const detail = body?.detail ? detailText(body.detail) : `error ${resp.status}`;
-    throw new Error(`Export failed: ${detail}`);
+    throw new Error(`Download failed: ${detail}`);
   }
   const url = window.URL.createObjectURL(await resp.blob());
   const a = document.createElement('a');
@@ -64,6 +70,30 @@ async function download(path, payload, filename) {
 export const api = {
   baseUrl: API_BASE,
   health: () => request('/api/health'),
+  whoAmI: () => request('/api/auth/me'),
+  signInUrl: (returnTo) => `${API_BASE}/api/auth/login?return_to=${encodeURIComponent(returnTo)}`,
+  signOut: () => request('/api/auth/logout', { method: 'POST' }),
+  listPeople: () => request('/api/ops/people'),
+  updatePerson: (userId, changes) =>
+    request(`/api/ops/people/${encodeURIComponent(userId)}`, {
+      method: 'POST',
+      body: JSON.stringify(changes),
+    }),
+  getAuditLog: (beforeId) => request(`/api/ops/audit${beforeId ? `?before_id=${beforeId}` : ''}`),
+  getMyProvider: () => request('/api/partners/me'),
+  listMySubmissions: () => request('/api/partners/my-submissions'),
+  listClientDocuments: () => request('/api/client-documents'),
+  listClientRecipients: () => request('/api/client-documents/recipients'),
+  shareClientDocument: (payload) =>
+    request('/api/client-documents', { method: 'POST', body: JSON.stringify(payload) }),
+  revokeClientDocument: (id) =>
+    request(`/api/client-documents/${encodeURIComponent(id)}/revoke`, { method: 'POST' }),
+  downloadClientDocument: (doc) =>
+    download(`/api/client-documents/${encodeURIComponent(doc.document_id)}/download`, null, doc.filename),
+  revokeSupplierLink: (dispatchId) =>
+    request(`/api/rfq/dispatch/${encodeURIComponent(dispatchId)}/revoke`, { method: 'POST' }),
+  renewSupplierLink: (dispatchId) =>
+    request(`/api/rfq/dispatch/${encodeURIComponent(dispatchId)}/renew`, { method: 'POST' }),
   getMap: (params = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {

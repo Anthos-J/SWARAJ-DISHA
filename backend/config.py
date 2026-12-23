@@ -19,6 +19,14 @@ ATTRIBUTION = "Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · E
 IST = timezone(timedelta(hours=5, minutes=30))  # "today" in reports and PDFs is the date in India
 
 
+def get_rfq_link_days() -> int:
+    """How long a supplier's quote link works, from 1 to 90 days."""
+    try:
+        return min(max(int(os.getenv("RFQ_LINK_DAYS", "").strip() or 14), 1), 90)
+    except ValueError:
+        return 14
+
+
 def get_fx_rate() -> float:
     """Return the one USD to INR planning rate used across the product.
 

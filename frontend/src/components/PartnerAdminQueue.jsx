@@ -17,6 +17,8 @@ import { useAtlas } from '../state/AtlasContext';
 import { formatMw, formatRate, getBucketMeta } from '../utils/formatters';
 import { FairMarketBadge } from './BlindRFQDealRoom';
 import FreshnessAudit from './FreshnessAudit';
+import { AuditLogPanel, PeoplePanel } from './AccessAdmin';
+import { useAuth } from '../state/AuthContext';
 
 // Explicit user-clickable city presets — NEVER auto-populated on modal open
 const CITY_PRESETS = [
@@ -39,7 +41,9 @@ export default function PartnerAdminQueue() {
     showToast,
   } = useAtlas();
 
-  const [subTab, setSubTab] = useState('pending'); // 'pending' | 'overlays' | 'unmapped' | 'freshness'
+  const { user, isDemo } = useAuth();
+  // 'pending' | 'overlays' | 'unmapped' | 'freshness' | 'people' | 'audit'
+  const [subTab, setSubTab] = useState('pending');
   const [submissions, setSubmissions] = useState([]);
   const [overlays, setOverlays] = useState([]);
   const [unmappedData, setUnmappedData] = useState({ providers: [], meta: null });
@@ -199,9 +203,11 @@ export default function PartnerAdminQueue() {
             <h1 className="font-display text-2xl font-semibold text-ivory">
               Partner Ops &amp; Live Overlay Queue
             </h1>
-            <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300">
-              Internal Demo Mode (ESDS Ops Review)
-            </span>
+            {isDemo && (
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300">
+                Internal Demo Mode (ESDS Ops Review)
+              </span>
+            )}
           </div>
           <p className="mt-1 text-xs text-muted">
             Review partner-submitted live capacity before publishing · Overlays never mutate base atlas.db
@@ -239,12 +245,18 @@ export default function PartnerAdminQueue() {
           label={`Unmapped Cloud Queue (${unmappedData.providers?.length ?? 72} matchable / ${unmappedData.meta?.total_unmapped ?? 91} total)`}
         />
         <TabBtn active={subTab === 'freshness'} onClick={() => setSubTab('freshness')} label="Freshness Audit" />
+        {!isDemo && <TabBtn active={subTab === 'people'} onClick={() => setSubTab('people')} label="People" />}
+        <TabBtn active={subTab === 'audit'} onClick={() => setSubTab('audit')} label="Audit Log" />
       </div>
 
       {/* Body */}
       <div className="flex-1 overflow-auto">
         {subTab === 'freshness' ? (
           <FreshnessAudit />
+        ) : subTab === 'people' ? (
+          <PeoplePanel />
+        ) : subTab === 'audit' ? (
+          <AuditLogPanel />
         ) : loading ? (
           <div className="py-12 text-center text-xs text-muted">Loading partner operations queue...</div>
         ) : subTab === 'pending' ? (
@@ -260,6 +272,14 @@ export default function PartnerAdminQueue() {
             <div className="space-y-3">
               {submissions.map((s) => {
                 const snap = s.existing_snapshot;
+                const lastApproval = s.approvals.length + 1 >= s.approvals_required;
+                const blocked = isDemo
+                  ? null
+                  : s.submitted_by === user.user_id
+                  ? 'You submitted this, so someone else must approve it.'
+                  : s.approvals.some((a) => a.approver_id === user.user_id)
+                  ? 'You approved this. A second person must approve it too.'
+                  : null;
                 return (
                   <div
                     key={s.submission_id}
@@ -334,6 +354,14 @@ export default function PartnerAdminQueue() {
                       />
                     </div>
 
+                    {!isDemo && (s.approvals.length > 0 || blocked) && (
+                      <p className="text-xs text-muted">
+                        {s.approvals.length > 0 &&
+                          `Approved by ${s.approvals.map((a) => a.approver_name).join(', ')} (${s.approvals.length} of ${s.approvals_required}). `}
+                        {blocked}
+                      </p>
+                    )}
+
                     {/* Reviewer Controls */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <input
@@ -353,12 +381,12 @@ export default function PartnerAdminQueue() {
                           Reject
                         </button>
                         <button
-                          disabled={busyId === s.submission_id}
+                          disabled={busyId === s.submission_id || blocked != null}
                           onClick={() => handleApprove(s.submission_id)}
                           className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Approve &amp; Go Live
+                          {lastApproval ? 'Approve & Go Live' : `Approve (1 of ${s.approvals_required})`}
                         </button>
                       </div>
                     </div>

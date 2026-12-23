@@ -9,9 +9,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, Briefcase, Download, FileText, Plus, ShieldAlert, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Briefcase, Download, FileText, Plus, Share2, ShieldAlert, Trash2, Users } from 'lucide-react';
 import { api } from '../api/client';
 import { useAtlas } from '../state/AtlasContext';
+import { useAuth } from '../state/AuthContext';
 import {
   COMMITMENT_LABELS,
   formatInrCr,
@@ -24,6 +25,7 @@ import {
 import legendText from './legendText';
 import { buildBrokerageScenario } from '../utils/brokerage';
 import BlindRFQDealRoom from './BlindRFQDealRoom';
+import ShareDialog from './ShareDialog';
 import SovereigntyScorecard, { sovereigntyDefaults } from './SovereigntyScorecard';
 
 const GPU_OPTIONS = [
@@ -281,6 +283,17 @@ export default function ComparisonTCO() {
     });
   };
 
+  const { isDemo } = useAuth();
+  const [shareOpen, setShareOpen] = useState(false);
+  const proposalFields = {
+    ...briefFields,
+    facility_ids: availableIds,
+    target_residency: sovereignty.target,
+    sector: sovereignty.sector,
+    include_esds_wrapper: sovereignty.wrapper,
+    brokerage_scenario: activeScenario,
+  };
+
   const handleExport = async () => {
     if (!availableIds.length) return;
     setExporting('boq');
@@ -320,12 +333,7 @@ export default function ComparisonTCO() {
     setExporting('pdf');
     try {
       await api.exportProposal({
-        ...briefFields,
-        facility_ids: availableIds,
-        target_residency: sovereignty.target,
-        sector: sovereignty.sector,
-        include_esds_wrapper: sovereignty.wrapper,
-        brokerage_scenario: activeScenario,
+        ...proposalFields,
         include_internal_margin: internal,
         reveal_partner_names: internal || brokerageDesk.revealPartners,
       });
@@ -422,6 +430,24 @@ export default function ComparisonTCO() {
                 : 'Export Commercial BoQ (.xlsx)'}
             </span>
           </button>
+          {!isDemo && deskMode === 'client' && (
+            <button
+              disabled={!availableIds.length || loading || !visible}
+              onClick={() => setShareOpen(true)}
+              className="flex items-center gap-1.5 rounded-lg border border-hairline bg-panel px-4 py-2 text-xs font-semibold text-ivory hover:border-champagne disabled:opacity-50"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>Share with Client</span>
+            </button>
+          )}
+          {shareOpen && (
+            <ShareDialog
+              proposal={proposalFields}
+              boq={{ ...briefFields, facility_ids: availableIds, brokerage_scenario: activeScenario }}
+              onClose={() => setShareOpen(false)}
+              showToast={showToast}
+            />
+          )}
         </div>
       </div>
 

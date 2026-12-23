@@ -240,14 +240,86 @@ def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
                 name TEXT PRIMARY KEY,
                 last_value INTEGER NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS app_users (
+                user_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                email TEXT,
+                roles TEXT NOT NULL,
+                provider_id TEXT,
+                is_disabled INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                last_login_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS auth_sessions (
+                session_hash TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES app_users(user_id) ON DELETE CASCADE,
+                roles TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                last_seen_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_sessions_user ON auth_sessions(user_id);
+
+            CREATE TABLE IF NOT EXISTS auth_logins (
+                state_hash TEXT PRIMARY KEY,
+                binding_hash TEXT NOT NULL,
+                nonce TEXT NOT NULL,
+                code_verifier TEXT NOT NULL,
+                return_to TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS submission_approvals (
+                submission_id TEXT NOT NULL REFERENCES partner_submissions(submission_id) ON DELETE CASCADE,
+                approver_id TEXT NOT NULL,
+                approver_name TEXT NOT NULL,
+                approved_at TEXT NOT NULL,
+                PRIMARY KEY (submission_id, approver_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS client_documents (
+                document_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES app_users(user_id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                filename TEXT NOT NULL,
+                media_type TEXT NOT NULL,
+                content BLOB NOT NULL,
+                shared_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                revoked_at TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS audit_log (
+                audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                at TEXT NOT NULL,
+                actor_id TEXT NOT NULL,
+                actor_name TEXT NOT NULL,
+                action TEXT NOT NULL,
+                target_type TEXT NOT NULL,
+                target_id TEXT,
+                detail_json TEXT NOT NULL
+            );
+            CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log
+                BEGIN SELECT RAISE(ABORT, 'The audit log cannot be changed'); END;
+            CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log
+                BEGIN SELECT RAISE(ABORT, 'The audit log cannot be changed'); END;
             """
         )
         # Databases created before Stage 0 lack the site details captured at dispatch time.
         _add_missing_columns(
             conn,
             "rfq_dispatches",
-            {"site_name": "TEXT", "country": "TEXT", "supply_bucket": "TEXT"},
+            {
+                "site_name": "TEXT",
+                "country": "TEXT",
+                "supply_bucket": "TEXT",
+                "expires_at": "TEXT",
+                "revoked_at": "TEXT",
+            },
         )
+        _add_missing_columns(conn, "partner_submissions", {"submitted_by": "TEXT", "submitted_by_staff": "INTEGER"})
 
     if seed:
         seed_sample_briefs_if_empty(db_path)
@@ -444,13 +516,13 @@ def next_live_facility_id(conn: sqlite3.Connection) -> str:
 
 
 def clear_runtime_data(conn: sqlite3.Connection) -> None:
-    """Empty every runtime table for a demo reset. The LIVE_* counter is kept."""
+    """Empty every runtime table for a demo reset. The LIVE_* counter and audit log are kept."""
     _save_live_counter(conn, last_live_sequence(conn))
     conn.execute("PRAGMA defer_foreign_keys=ON")  # checked at commit, so table order is free
     for row in conn.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
     ).fetchall():
-        if row["name"] != "id_counters":
+        if row["name"] not in ("id_counters", "audit_log"):
             conn.execute(f'DELETE FROM "{row["name"]}"')
 
 

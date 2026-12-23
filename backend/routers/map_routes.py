@@ -194,8 +194,8 @@ def get_facility_dossier(
 ) -> dict[str, Any]:
     """Return full Facility Dossier for both base atlas.db pins and approved LIVE_* pins.
 
-    The partner's wholesale rate is left out unless asked for. This is a display rule, not
-    access control: there are no user roles until Phase 3.
+    Only ESDS staff can call this (see `access.POLICY`). The partner's wholesale rate is left
+    out unless asked for, so a client-mode screen never shows it.
     """
     with get_atlas_conn() as conn, get_state_conn() as state_conn:
         all_merged = load_merged_facilities(conn, state_conn)

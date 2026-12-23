@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from contextlib import asynccontextmanager
 from typing import Any, AsyncGenerator
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.db import get_atlas_conn, get_state_conn, init_state_db  # first: loads .env
+from backend import access, auth
 from backend.pricing_ml import get_pricing_evaluator
 from backend.routers import (
     analytics_routes,
+    auth_routes,
+    client_routes,
     deal_routes,
     map_routes,
     match_routes,
@@ -25,7 +29,12 @@ from backend.routers import (
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     """Initialize read-write app_state.db, seed sample briefs, and warm pricing ML model."""
-    init_state_db(seed=True)
+    if auth.settings.is_demo:
+        logging.getLogger("uvicorn.error").warning(
+            "AUTH_MODE=demo: there is no sign-in. Run this only on this computer or a trusted network."
+        )
+    # Sample briefs are for the demo only
+    init_state_db(seed=auth.settings.is_demo)
     get_pricing_evaluator()
     yield
 
@@ -36,8 +45,11 @@ app = FastAPI(
         "Global AI Factory Atlas · ESDS Software Solution — Matchmaking, "
         "TCO Simulator, Brokerage Deal Desk, Fair-Market Quote ML, and Live Partner Overlay."
     ),
-    version="2.0.0",
+    version="3.0.0",
     lifespan=lifespan,
+    dependencies=[Depends(access.enforce)],
+    # The API description lists every route, so it is not published once people sign in
+    openapi_url="/openapi.json" if auth.settings.is_demo else None,
 )
 
 # Safeguard #5: Allow both localhost:5173 and 127.0.0.1:5173
@@ -45,7 +57,10 @@ default_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
 env_origins = [
     o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
 ]
-allow_origins = sorted(set(default_origins + env_origins))
+allow_origins = sorted(
+    set(env_origins + (default_origins if auth.settings.is_demo else [auth.settings.app_url]))
+)
+app.state.allow_origins = allow_origins
 
 app.add_middleware(
     CORSMiddleware,
@@ -55,6 +70,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_routes.router)
+app.include_router(client_routes.router)
 app.include_router(map_routes.router)
 app.include_router(match_routes.router)
 app.include_router(match_routes.compare_router)
@@ -66,8 +83,8 @@ app.include_router(analytics_routes.router)
 
 
 @app.get("/api/health", tags=["system"])
-def health_check() -> dict[str, Any]:
-    """Verify read-only atlas.db, read-write app_state.db health, and pricing ML stats."""
+def health_check(request: Request) -> dict[str, Any]:
+    """Check both databases and the pricing model. Only ESDS staff see the row counts."""
     atlas_counts: dict[str, int] = {}
     with get_atlas_conn() as conn:
         for table in (
@@ -93,6 +110,10 @@ def health_check() -> dict[str, Any]:
             "freshness_audit_logs",
         ):
             state_counts[table] = int(conn.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0])
+
+    principal = request.state.principal
+    if principal is None or not principal.is_staff:
+        return {"status": "ok"}
 
     ml_stats = get_pricing_evaluator().get_model_stats().model_dump()
     return {

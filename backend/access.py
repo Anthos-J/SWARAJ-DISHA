@@ -1,0 +1,104 @@
+"""Who may call each route. One table, checked before any route runs.
+
+A route missing from POLICY is refused, so a new route cannot be left open by mistake.
+"""
+
+from __future__ import annotations
+
+from fastapi import HTTPException, Request
+
+from backend import auth
+from backend.auth import CLIENT_VIEWER, OPS_ADMIN, PARTNER, PRESALES
+
+PUBLIC: frozenset[str] = frozenset()  # no sign-in needed
+SIGNED_IN = frozenset({PRESALES, OPS_ADMIN, PARTNER, CLIENT_VIEWER})
+STAFF = frozenset({PRESALES, OPS_ADMIN})
+OPS = frozenset({OPS_ADMIN})
+SUPPLY = frozenset({OPS_ADMIN, PARTNER})
+SUPPLY_OR_STAFF = STAFF | {PARTNER}
+DOCUMENT_READERS = STAFF | {CLIENT_VIEWER}
+
+POLICY: dict[tuple[str, str], frozenset[str]] = {
+    ("GET", "/api/health"): PUBLIC,
+    ("GET", "/api/attribution"): PUBLIC,
+    ("GET", "/api/auth/me"): PUBLIC,
+    ("GET", "/api/auth/login"): PUBLIC,
+    ("GET", "/api/auth/callback"): PUBLIC,
+    ("POST", "/api/auth/logout"): PUBLIC,
+    # Suppliers hold a private link instead of an account
+    ("GET", "/api/rfq/token/{token}"): PUBLIC,
+    ("POST", "/api/rfq/token/{token}/quote"): PUBLIC,
+    # Atlas and deals
+    ("GET", "/api/map"): STAFF,
+    ("GET", "/api/facilities/{facility_id}"): STAFF,
+    ("GET", "/api/providers"): STAFF,
+    ("GET", "/api/chips"): STAFF,
+    ("POST", "/api/briefs/parse"): STAFF,
+    ("POST", "/api/briefs/match"): STAFF,
+    ("GET", "/api/briefs"): STAFF,
+    ("GET", "/api/briefs/{brief_id}"): STAFF,
+    ("POST", "/api/compare/evaluate"): STAFF,
+    ("POST", "/api/sovereignty/scorecard"): STAFF,
+    ("POST", "/api/pricing/evaluate-quote"): STAFF,
+    ("GET", "/api/pricing/model-stats"): STAFF,
+    ("POST", "/api/brokerage/simulate"): STAFF,
+    ("GET", "/api/brokerage/defaults"): STAFF,
+    ("GET", "/api/rfq/list"): STAFF,
+    ("POST", "/api/rfq/create"): STAFF,
+    ("GET", "/api/rfq/{rfq_id}"): STAFF,
+    ("POST", "/api/rfq/{rfq_id}/close"): STAFF,
+    ("POST", "/api/rfq/dispatch/{dispatch_id}/revoke"): STAFF,
+    ("POST", "/api/rfq/dispatch/{dispatch_id}/renew"): STAFF,
+    ("POST", "/api/benchmarks"): STAFF,
+    ("POST", "/api/export/boq"): STAFF,
+    ("POST", "/api/export/proposal-pdf"): STAFF,
+    ("GET", "/api/analytics/demand-radar"): STAFF,
+    # Partners
+    ("GET", "/api/partners/me"): SUPPLY,
+    ("GET", "/api/partners/my-submissions"): SUPPLY,
+    ("POST", "/api/partners/price-check"): SUPPLY_OR_STAFF,
+    ("POST", "/api/partners/submissions"): SUPPLY,
+    ("GET", "/api/partners/submissions"): OPS,
+    ("GET", "/api/partners/overlays"): OPS,
+    ("POST", "/api/partners/submissions/{submission_id}/approve"): OPS,
+    ("POST", "/api/partners/submissions/{submission_id}/reject"): OPS,
+    ("DELETE", "/api/partners/overlays/{overlay_id}"): OPS,
+    # Operations
+    ("GET", "/api/ops/freshness"): STAFF,
+    ("POST", "/api/ops/freshness/probe"): OPS,
+    ("GET", "/api/ops/audit"): OPS,
+    ("GET", "/api/ops/people"): OPS,
+    ("POST", "/api/ops/people/{user_id}"): OPS,
+    # Files shared with a client
+    ("GET", "/api/client-documents"): DOCUMENT_READERS,
+    ("GET", "/api/client-documents/recipients"): STAFF,
+    ("POST", "/api/client-documents"): STAFF,
+    ("GET", "/api/client-documents/{document_id}/download"): DOCUMENT_READERS,
+    ("POST", "/api/client-documents/{document_id}/revoke"): STAFF,
+}
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def allowed_origins(request: Request) -> frozenset[str]:
+    return frozenset(request.app.state.allow_origins)
+
+
+def enforce(request: Request) -> None:
+    """Runs before every route: check the policy, the user and where the request came from."""
+    path = getattr(request.scope.get("route"), "path", "")
+    roles = POLICY.get((request.method, path))
+    if roles is None:
+        raise HTTPException(status_code=403, detail="This action is not available.")
+    principal = auth.principal_from_request(request)
+    request.state.principal = principal
+    if not auth.settings.is_demo and principal and request.method not in SAFE_METHODS:
+        # Another website cannot fake the Origin header, so this stops it using someone's session
+        if request.headers.get("origin") not in allowed_origins(request):
+            raise HTTPException(status_code=403, detail="This request came from an unknown website.")
+    if roles is PUBLIC:
+        return
+    if principal is None:
+        raise HTTPException(status_code=401, detail="Sign in to continue.")
+    if not principal.roles & roles:
+        raise HTTPException(status_code=403, detail="Your account does not have access to this.")

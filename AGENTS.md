@@ -53,7 +53,7 @@ $env:VITE_API_URL = "http://127.0.0.1:8010"; npm.cmd run dev -- --port 5173 --ho
 10. **FastAPI Route Ordering:** In `backend/routers/deal_routes.py`, register `/api/rfq/list` and `/api/rfq/token/{token}` **before** `/api/rfq/{rfq_id}`.
 11. **Mandatory Footer Attribution:** Always display `Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · ESDS` sourced from `/api/attribution`.
 12. **One evaluation path:** Score and price a site only through `engine.evaluate_facility` / `rank_candidates` / `evaluate_shortlist`. Never re-implement scoring, pricing or TCO in the exporter or the frontend.
-13. **Partner wholesale is internal:** Never put it in `/api/map`, provider prices, client-mode screens, or BoQ sheets 1–3. Use `engine.to_client_view`. The dossier returns it only with `?include_wholesale=true` (Brokerage Desk). This is a display rule, not access control, until Phase 3.
+13. **Partner wholesale is internal:** Never put it in `/api/map`, provider prices, client-mode screens, or BoQ sheets 1–3. Use `engine.to_client_view`. The dossier returns it only with `?include_wholesale=true` (Brokerage Desk). This is a display rule, not access control, for staff: Presales and Ops Admin may both see it. Partners and clients cannot reach those routes at all.
 14. **Supplier responses:** `/api/rfq/token/*` returns only `SUPPLIER_SPEC_FIELDS` and the supplier's own quote. Never a benchmark, verdict or `internal_notes`. The claim form gets a verdict only (`/api/partners/price-check`).
 15. **Confidential briefs never go to an external LLM.**
 16. **Excel text:** Write external text with `exporter._put`; only this module's own formulas use `_put_formula`.
@@ -67,8 +67,15 @@ $env:VITE_API_URL = "http://127.0.0.1:8010"; npm.cmd run dev -- --port 5173 --ho
 24. **Attribution text** comes from `config.ATTRIBUTION` (backend) and `ATTRIBUTION` in `formatters.js` (frontend). Every Excel sheet ends with `_write_footer`.
 25. **Frontend patterns:** dialogs use `components/Dialog.jsx`. Each view is lazy-loaded inside an `ErrorBoundary`. Requests that a user can repeat quickly must ignore older answers. Failed loads show `LoadError` with Try again. Never import the map or chart library into `VendorQuotePage` or `PartnerClaimPage`.
 26. **Demo reset:** `scripts/demo_reset.py` works only on `backend/app_state.db`, asks first and backs up. It keeps the `LIVE_*` counter. Never add a path option or a skip-confirmation flag.
+27. **Every route has roles:** add each new route to `POLICY` in `backend/access.py`; a route that is not listed is refused. The role matrix in `test_phase3a.py` must cover it. Hiding a button is not access control.
+28. **Audit log:** record approvals, exports, sharing and access changes with `audit.record` in the same transaction. The log is append-only. Never put prices, client names or tokens in it.
+29. **Partner scope:** partners act only for the `provider_id` an Ops Admin linked to them. Take it from the signed-in user, never from the request.
+30. **Client files:** clients get only stored copies from `/api/client-documents`, always without margin or partner names.
+31. **Supplier links** expire, can be withdrawn, and are checked on every request. Never extend an old token; renewing makes a new one.
 
-## 4. Module Boundaries (Phase 1 + Phase 2A–2E)
+## 4. Module Boundaries (Phase 1 + Phase 2A–2E + Phase 3A)
+- `backend/auth.py`: sign-in settings, OpenID Connect, server-side sessions and `Principal`. `backend/access.py`: role policy for every route. `backend/audit.py`: audit log. Routes: `auth_routes.py`, `client_routes.py`.
+- `frontend/src/state/AuthContext.jsx`: `RequireSignIn` and `useAuth`. `HomePage.jsx` opens the atlas for staff and a small portal for partners and clients, who must never download the atlas code.
 - `backend/config.py`: loads `.env` and provides `get_fx_rate()`. `backend/db.py` imports it first; keep it that way.
 - `backend/db.py`: RO `atlas.db` URI helper + RW `app_state.db` schema (`client_briefs`, `rfq_packs`, `rfq_dispatches`, `pilot_benchmarks`, `partner_submissions`, `live_facility_overlays`), idempotent 3-brief seed, `next_live_facility_id`, `make_live_provider_id`, and centralized read-time merge `load_merged_facilities(atlas_conn, state_conn)` (always preserving canonical `supply_bucket` and `is_matchable` from `atlas.db`).
 - `backend/schemas.py`: Strict Pydantic v2 request/response models incl. `QuoteEvaluation`, `PricingModelStats`, `BrokerageSimulationRequest`/`Result`, `PartnerSubmissionCreate`, `PartnerReviewRequest`.
@@ -83,8 +90,8 @@ $env:VITE_API_URL = "http://127.0.0.1:8010"; npm.cmd run dev -- --port 5173 --ho
 - `backend/pdf_exporter.py`: `reportlab` proposal PDF, 3 client pages plus an optional stamped margin page. Fonts are in `backend/assets/fonts/`.
 - `backend/routers/`: `ops_routes.py` (`GET /api/ops/freshness`, `POST /api/ops/freshness/probe`), `sovereignty_routes.py` (`POST /api/sovereignty/scorecard`), `map_routes.py`, `match_routes.py` (incl. `POST /api/compare/evaluate`), `deal_routes.py` (`/api/brokerage/defaults`, `/api/rfq/{id}/close`, `/api/pricing/evaluate-quote`, `/api/pricing/model-stats`, `/api/brokerage/simulate`, `/api/rfq/*`, `/api/benchmarks`, `/api/export/boq`, `/api/export/proposal-pdf`), `partner_routes.py` (`/api/partners/submissions`, `/api/partners/overlays`, approve/reject/delete with `400`/`409`/`422` guards & complete upsert on repeat claims), `analytics_routes.py`.
 - `frontend/src/`: React 18 + Vite + Tailwind CSS v3 + MapLibre GL JS (**CARTO Positron Light** default + **CARTO Dark Matter** toggle, uniform normal-sized solid pins with ESDS sole green) + Recharts + Lucide icons. Default **Crisp Light** (`#F8FAFC`/`#FFFFFF`/`#E2E8F0`/`#0F172A`) + 1-click **Dark** Onyx & Champagne (`#0C0B0A`/`#161412`/`#D6B472`).
-- **Local Demo Auth Honesty:** `Partner Ops` approvals run in `Internal Demo Mode (ESDS Ops Review)` without enterprise OAuth/OIDC — no fake login screens.
-- `tests/`: `test_data_guardrails.py`, `test_engine.py`, `test_api.py`, `test_phase2.py`, `test_stage0.py`, `test_phase2c.py`, `test_phase2d.py`, `test_phase2e.py`. `conftest.py` gives every test its own temporary state DB.
+- **Sign-in honesty:** `AUTH_MODE=demo` has no sign-in and shows the `Internal Demo Mode (ESDS Ops Review)` label; `AUTH_MODE=oidc` uses a real provider and never shows it. No fake login screens and no password fields. `tests/fake_idp.py` is for tests only; never import it from `backend/`.
+- `tests/`: `test_data_guardrails.py`, `test_engine.py`, `test_api.py`, `test_phase2.py`, `test_stage0.py`, `test_phase2c.py`, `test_phase2d.py`, `test_phase2e.py`, `test_phase3a.py`. `conftest.py` gives every test its own temporary state DB.
 - `scripts/demo_reset.py`, `DEMO_SCRIPT.md`: demo reset and click path. `.github/workflows/ci.yml`: backend tests, frontend tests and build.
 - **Active Local Ports:** Backend runs on `http://127.0.0.1:8010` (fallback because Docker Desktop occupies `8000`). Frontend runs on `http://127.0.0.1:5173` with `VITE_API_URL=http://127.0.0.1:8010`.
 

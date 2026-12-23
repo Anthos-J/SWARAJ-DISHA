@@ -10,12 +10,15 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from datetime import datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response, StreamingResponse
 
-from backend.config import get_fx_rate
+from backend import audit
+from backend.auth import Principal, current_user
+from backend.config import get_fx_rate, get_rfq_link_days
 from backend.db import (
     get_atlas_conn,
     get_state_conn,
@@ -118,16 +121,36 @@ def _supplier_quote_view(disp: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _link_expiry(created_at: str) -> str:
+    return (datetime.fromisoformat(created_at) + timedelta(days=get_rfq_link_days())).isoformat()
+
+
+def _link_state(disp: dict[str, Any], pack: dict[str, Any]) -> tuple[str, str]:
+    """Return (open, closed, revoked or expired) and the expiry time of a supplier link."""
+    expires_at = disp["expires_at"] or _link_expiry(pack["created_at"])  # RFQs from before Phase 3A
+    if pack["status"] == "closed":
+        return "closed", expires_at
+    if disp["revoked_at"]:
+        return "revoked", expires_at
+    return ("expired" if expires_at <= utc_now_iso() else "open"), expires_at
+
+
+LINK_MESSAGES = {
+    "closed": "This RFQ is closed and no longer accepts quotes.",
+    "revoked": "This link was withdrawn. Ask your ESDS contact for a new one.",
+    "expired": "This link has expired. Ask your ESDS contact for a new one.",
+}
+
+
 def _load_open_dispatch(conn: Any, token: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return the dispatch and its RFQ pack, or raise 404 (bad token) / 410 (RFQ closed)."""
+    """Return the dispatch and its RFQ pack, or raise 404 (bad token) / 410 (link no longer works)."""
     disp = conn.execute("SELECT * FROM rfq_dispatches WHERE token = ?", (token,)).fetchone()
     if not disp:
         raise HTTPException(status_code=404, detail="Invalid or expired RFQ vendor token.")
     pack = conn.execute("SELECT * FROM rfq_packs WHERE rfq_id = ?", (disp["rfq_id"],)).fetchone()
-    if pack["status"] == "closed":
-        raise HTTPException(
-            status_code=410, detail="This RFQ is closed and no longer accepts quotes."
-        )
+    link_state, _ = _link_state(dict(disp), dict(pack))
+    if link_state != "open":
+        raise HTTPException(status_code=410, detail=LINK_MESSAGES[link_state])
     return dict(disp), dict(pack)
 
 
@@ -307,7 +330,7 @@ def submit_vendor_quote(token: str, payload: VendorQuoteSubmit) -> dict[str, Any
 
 
 @router.post("/rfq/create")
-def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
+def create_blind_rfq(req: RFQCreateRequest, user: Principal = Depends(current_user)) -> dict[str, Any]:
     """Create an anonymized Blind RFQ pack and unique vendor quote links for 1–5 facilities."""
     with get_atlas_conn() as conn, get_state_conn() as state_conn:
         fac_map = {
@@ -403,6 +426,7 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
             (rfq_id, valid_brief_id, anon_code, json.dumps(spec_snapshot), now),
         )
 
+        expires_at = _link_expiry(now)
         dispatches: list[dict[str, Any]] = []
         for fac in ordered:
             dispatch_id = new_id("DSP")
@@ -411,8 +435,8 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
                 """
                 INSERT INTO rfq_dispatches (
                     dispatch_id, rfq_id, token, facility_id, provider_id, provider_name,
-                    status, updated_at, site_name, country, supply_bucket
-                ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
+                    status, updated_at, site_name, country, supply_bucket, expires_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)
                 """,
                 (
                     dispatch_id,
@@ -425,6 +449,7 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
                     fac["site_name"],
                     fac["country"],
                     fac["supply_bucket"],
+                    expires_at,
                 ),
             )
             dispatches.append(
@@ -441,8 +466,11 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
                     "country": fac["country"],
                     "status": "pending",
                     "updated_at": now,
+                    "expires_at": expires_at,
+                    "link_state": "open",
                 }
             )
+        audit.record(conn, user, "create_rfq", "rfq", rfq_id, suppliers=len(dispatches))
 
     return {
         "rfq_id": rfq_id,
@@ -458,14 +486,57 @@ def create_blind_rfq(req: RFQCreateRequest) -> dict[str, Any]:
 # ── Parameterized /{rfq_id} routes registered AFTER /list and /token/{token} ──
 
 
+@router.post("/rfq/dispatch/{dispatch_id}/revoke")
+def revoke_supplier_link(dispatch_id: str, user: Principal = Depends(current_user)) -> dict[str, Any]:
+    """Stop one supplier's link working. A quote already received is kept."""
+    with get_state_conn() as conn:
+        hit = conn.execute(
+            "UPDATE rfq_dispatches SET revoked_at = ? WHERE dispatch_id = ? AND revoked_at IS NULL",
+            (utc_now_iso(), dispatch_id),
+        )
+        if hit.rowcount == 0:
+            raise HTTPException(status_code=404, detail="No working supplier link has this ID.")
+        audit.record(conn, user, "revoke_supplier_link", "rfq_dispatch", dispatch_id)
+    return {"dispatch_id": dispatch_id, "link_state": "revoked"}
+
+
+@router.post("/rfq/dispatch/{dispatch_id}/renew")
+def renew_supplier_link(dispatch_id: str, user: Principal = Depends(current_user)) -> dict[str, Any]:
+    """Give one supplier a new link with a fresh expiry date. The old link stops working."""
+    token = uuid.uuid4().hex
+    expires_at = _link_expiry(utc_now_iso())
+    with get_state_conn() as conn:
+        pack = conn.execute(
+            "SELECT p.status FROM rfq_dispatches d JOIN rfq_packs p ON p.rfq_id = d.rfq_id "
+            "WHERE d.dispatch_id = ?",
+            (dispatch_id,),
+        ).fetchone()
+        if pack is None:
+            raise HTTPException(status_code=404, detail="No supplier link has this ID.")
+        if pack["status"] == "closed":
+            raise HTTPException(status_code=409, detail="This RFQ is closed.")
+        conn.execute(
+            "UPDATE rfq_dispatches SET token = ?, expires_at = ?, revoked_at = NULL WHERE dispatch_id = ?",
+            (token, expires_at, dispatch_id),
+        )
+        audit.record(conn, user, "renew_supplier_link", "rfq_dispatch", dispatch_id)
+    return {
+        "dispatch_id": dispatch_id,
+        "quote_path": f"/vendor-quote/{token}",
+        "expires_at": expires_at,
+        "link_state": "open",
+    }
+
+
 @router.post("/rfq/{rfq_id}/close")
-def close_rfq(rfq_id: str) -> dict[str, Any]:
+def close_rfq(rfq_id: str, user: Principal = Depends(current_user)) -> dict[str, Any]:
     """Close an RFQ. Every supplier link stops working; quotes already received are kept."""
     with get_state_conn() as conn:
         hit = conn.execute("SELECT rfq_id FROM rfq_packs WHERE rfq_id = ?", (rfq_id,)).fetchone()
         if not hit:
             raise HTTPException(status_code=404, detail=f"RFQ pack '{rfq_id}' not found.")
         conn.execute("UPDATE rfq_packs SET status = 'closed' WHERE rfq_id = ?", (rfq_id,))
+        audit.record(conn, user, "close_rfq", "rfq", rfq_id)
     return {"rfq_id": rfq_id, "status": "closed"}
 
 
@@ -508,6 +579,7 @@ def get_rfq_detail(rfq_id: str) -> dict[str, Any]:
         d["supply_bucket"] = d["supply_bucket"] or meta.get("supply_bucket", "neocloud")
         d["country"] = d["country"] or meta.get("country", "")
         d["quote_path"] = f"/vendor-quote/{d['token']}"
+        d["link_state"], d["expires_at"] = _link_state(d, dict(pack))
         d["fair_price_eval"] = _safe_eval_dispatch(d, spec_snap, fac_lookup)
 
     for b in benchmarks:
@@ -571,12 +643,18 @@ def record_pilot_benchmark(payload: BenchmarkCreate) -> dict[str, Any]:
 
 
 @router.post("/export/boq")
-def export_boq_xlsx(req: BOQExportRequest) -> StreamingResponse:
+def export_boq_xlsx(req: BOQExportRequest, user: Principal = Depends(current_user)) -> StreamingResponse:
     """Stream styled 3-sheet .xlsx Commercial BoQ workbook."""
     try:
         xlsx_bytes = generate_boq_workbook(req)
     except InvalidShortlistError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    audit.record_now(
+        user, "export_boq", "file", None,
+        sites=len(req.facility_ids),
+        internal=bool(req.brokerage_scenario and req.include_internal_sheet),
+        partner_names_shown=req.reveal_partner_names,
+    )
     # The code goes into an HTTP header, so keep only filename-safe ASCII characters
     safe_code = re.sub(r"[^A-Za-z0-9._-]+", "_", req.anonymized_code or "") or "ESDS_AI_Factory_BoQ"
     filename = f"{safe_code}.xlsx"
@@ -588,12 +666,18 @@ def export_boq_xlsx(req: BOQExportRequest) -> StreamingResponse:
 
 
 @router.post("/export/proposal-pdf")
-def export_proposal_pdf(req: ProposalPDFRequest) -> Response:
+def export_proposal_pdf(req: ProposalPDFRequest, user: Principal = Depends(current_user)) -> Response:
     """Return the executive proposal. The margin page and partner names are opt-in."""
     try:
         pdf_bytes = generate_proposal_pdf(req)
     except InvalidShortlistError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    audit.record_now(
+        user, "export_proposal", "file", None,
+        sites=len(req.facility_ids),
+        internal=req.include_internal_margin,
+        partner_names_shown=req.reveal_partner_names,
+    )
     code = re.sub(r"[^A-Za-z0-9._-]+", "_", req.anonymized_code or "") or "ESDS_AI_Factory_Proposal"
     prefix = "INTERNAL_" if req.include_internal_margin and "INTERNAL" not in code.upper() else ""
     return Response(

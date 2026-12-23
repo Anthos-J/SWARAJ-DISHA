@@ -218,6 +218,15 @@ export function formatUsd(val, compact = false) {
   }).format(num);
 }
 
+export function formatDate(iso, withTime = false) {
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) return '—';
+  const options = { day: 'numeric', month: 'short', year: 'numeric' };
+  return withTime
+    ? date.toLocaleString('en-IN', { ...options, hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleDateString('en-IN', options);
+}
+
 export function formatRate(val) {
   if (val === null || val === undefined || Number.isNaN(Number(val))) return 'Enterprise Quote';
   return `$${Number(val).toFixed(2)}/hr`;

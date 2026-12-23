@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { BadgeCheck, CheckCircle2, Info, MapPin, ShieldCheck, Zap } from 'lucide-react';
 import { api } from '../api/client';
+import { useAuth } from '../state/AuthContext';
+import PortalPage from './PortalPage';
 import PublicFooter from './PublicFooter';
 
 const GPU_OPTIONS = [
@@ -36,6 +38,21 @@ const INTERCONNECT_OPTIONS = [
 ];
 
 export default function PartnerClaimPage() {
+  const auth = useAuth();
+  if (!auth.isOps && !auth.isPartner) {
+    return (
+      <PortalPage title="Partner Capacity Onboarding" auth={auth}>
+        <p className="text-sm text-muted">Only partners and ESDS Ops can submit capacity.</p>
+      </PortalPage>
+    );
+  }
+  return <ClaimForm />;
+}
+
+function ClaimForm() {
+  const { user, isDemo, isStaff } = useAuth();
+  // A signed-in partner works only with their own provider, which the server supplies
+  const [mine, setMine] = useState(null);
   const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
   const preFacilityId = params.get('facility_id') || '';
   const preProviderId = params.get('provider_id') || '';
@@ -67,8 +84,8 @@ export default function PartnerClaimPage() {
     energized_mw_live: '',
     cooling_type: '',
     compliance_notes: '',
-    contact_name: '',
-    contact_email: '',
+    contact_name: isDemo ? '' : user.name,
+    contact_email: isDemo ? '' : user.email || '',
     evidence_url: '',
   });
 
@@ -79,8 +96,54 @@ export default function PartnerClaimPage() {
   const [error, setError] = useState(null);
   const [receipt, setReceipt] = useState(null);
 
+  const pickOwnSite = (site, provider) =>
+    setForm((prev) => ({
+      ...prev,
+      facility_id: site.facility_id,
+      provider_id: provider.provider_id,
+      provider_name: provider.provider_name || '',
+      site_name: site.site_name || '',
+      supply_bucket: site.supply_bucket || 'neocloud',
+      country: site.country || '',
+      city_or_region: site.city_or_region || '',
+      lat: String(site.lat),
+      lng: String(site.lng),
+    }));
+
+  useEffect(() => {
+    if (isStaff) return;
+    api
+      .getMyProvider()
+      .then((res) => {
+        setMine(res);
+        const site = res.sites.find((s) => s.facility_id === preFacilityId) || res.sites[0];
+        if (site) {
+          setSubmissionType('claim_existing_pin');
+          pickOwnSite(site, res);
+        } else {
+          setSubmissionType(res.provider_id ? 'map_unmapped_provider' : 'new_facility');
+          setForm((prev) => ({
+            ...prev,
+            facility_id: '',
+            provider_id: res.provider_id || '',
+            provider_name: res.provider_name || '',
+          }));
+        }
+      })
+      .catch((err) => setError(err.message));
+  }, [isStaff, preFacilityId]);
+
+  const allowedTypes = isStaff
+    ? ['claim_existing_pin', 'map_unmapped_provider', 'new_facility']
+    : mine?.sites.length
+    ? ['claim_existing_pin', 'new_facility']
+    : mine?.provider_id
+    ? ['map_unmapped_provider', 'new_facility']
+    : ['new_facility'];
+
   // Pre-fill context when arriving from Facility Dossier or Pricing Directory
   useEffect(() => {
+    if (!isStaff) return;
     if (preFacilityId) {
       api
         .getFacility(preFacilityId)
@@ -121,7 +184,7 @@ export default function PartnerClaimPage() {
         })
         .catch(() => {});
     }
-  }, [preFacilityId, preProviderId]);
+  }, [isStaff, preFacilityId, preProviderId]);
 
   // 300ms debounced price verdict. The server sends no benchmark figures to suppliers.
   useEffect(() => {
@@ -276,7 +339,7 @@ export default function PartnerClaimPage() {
                   { id: 'claim_existing_pin', title: 'Claim Existing Facility', desc: 'Attach live GPUs & rate card' },
                   { id: 'map_unmapped_provider', title: 'Map Unmapped Cloud', desc: 'Pin one of the 91 AmCompute clouds' },
                   { id: 'new_facility', title: 'Register New AI Factory', desc: 'Add a brand-new provider / campus' },
-                ].map((opt) => (
+                ].filter((opt) => allowedTypes.includes(opt.id)).map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
@@ -294,6 +357,13 @@ export default function PartnerClaimPage() {
               </div>
             </div>
 
+            {!isStaff && mine && !mine.provider_id && (
+              <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                Your account is not linked to a provider on the atlas yet. You can register a new site, or ask your
+                ESDS contact to link your account.
+              </p>
+            )}
+
             {prefillNote && (
               <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200">
                 <BadgeCheck className="h-4 w-4 shrink-0" />
@@ -310,7 +380,22 @@ export default function PartnerClaimPage() {
             {/* Identity & Coordinates */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {submissionType === 'claim_existing_pin' && (
-                <Field label="Existing Facility ID *" required>
+                <Field label={isStaff ? 'Existing Facility ID *' : 'Your Site *'} required>
+                  {!isStaff && mine ? (
+                    <select
+                      value={form.facility_id}
+                      onChange={(e) =>
+                        pickOwnSite(mine.sites.find((s) => s.facility_id === e.target.value), mine)
+                      }
+                      className={inputCls}
+                    >
+                      {mine.sites.map((s) => (
+                        <option key={s.facility_id} value={s.facility_id}>
+                          {s.site_name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
                   <input
                     required
                     placeholder="e.g. IND_003"
@@ -318,12 +403,14 @@ export default function PartnerClaimPage() {
                     onChange={(e) => setField('facility_id', e.target.value)}
                     className={inputCls}
                   />
+                  )}
                 </Field>
               )}
               {submissionType === 'map_unmapped_provider' && (
                 <Field label="Atlas Provider ID *" required>
                   <input
                     required
+                    readOnly={!isStaff}
                     placeholder="e.g. PRV_VERDA"
                     value={form.provider_id}
                     onChange={(e) => setField('provider_id', e.target.value)}

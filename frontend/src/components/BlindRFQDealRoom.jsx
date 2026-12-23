@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAtlas } from '../state/AtlasContext';
-import { formatInterconnect, formatRate } from '../utils/formatters';
+import { formatDate, formatInterconnect, formatRate } from '../utils/formatters';
 
 export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFabric, extraQuestions, onClearQuestions }) {
   const { activeRfqId, setActiveRfqId, activeMatch, setBrokerageSeedRate, showToast } = useAtlas();
@@ -131,6 +131,24 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
       await api.closeRFQ(rfqDetail.rfq_id);
       await Promise.all([refreshDetail(rfqDetail.rfq_id), refreshList()]);
       showToast(`Closed ${rfqDetail.anonymized_code}. Supplier links no longer work.`, 'success');
+    } catch (err) {
+      showToast(err.message, 'warn');
+    }
+  };
+
+  const changeLink = async (dispatch, action) => {
+    if (
+      action === 'revoke' &&
+      !window.confirm(`Withdraw the link for ${dispatch.provider_name}? It stops working now. You can send a new one later.`)
+    )
+      return;
+    try {
+      await (action === 'revoke' ? api.revokeSupplierLink : api.renewSupplierLink)(dispatch.dispatch_id);
+      await refreshDetail(rfqDetail.rfq_id);
+      showToast(
+        action === 'revoke' ? 'Supplier link withdrawn' : 'New supplier link ready. The old one no longer works.',
+        'success'
+      );
     } catch (err) {
       showToast(err.message, 'warn');
     }
@@ -362,6 +380,12 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="flex flex-wrap items-center gap-1.5">
+                          {d.link_state !== 'open' ? (
+                            <span className="text-[10px] text-muted">
+                              {{ closed: 'RFQ closed', revoked: 'Link withdrawn', expired: 'Link expired' }[d.link_state]}
+                            </span>
+                          ) : (
+                          <>
                           <a
                             href={d.quote_path}
                             target="_blank"
@@ -378,6 +402,16 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
                           >
                             <Copy className="h-3 w-3" />
                           </button>
+                          </>
+                          )}
+                          {d.link_state !== 'closed' && (
+                            <button
+                              onClick={() => changeLink(d, d.link_state === 'open' ? 'revoke' : 'renew')}
+                              className="rounded border border-hairline bg-panel px-2 py-1 text-[10px] text-ivory hover:border-champagne"
+                            >
+                              {d.link_state === 'open' ? 'Withdraw' : 'New link'}
+                            </button>
+                          )}
                           {d.quoted_usd_hr != null && (
                             <button
                               onClick={() => {
@@ -398,6 +432,9 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
                             </button>
                           )}
                         </div>
+                        {d.link_state === 'open' && (
+                          <div className="mt-1 text-[10px] text-muted">Link works until {formatDate(d.expires_at)}</div>
+                        )}
                       </td>
                     </tr>
                   ))}

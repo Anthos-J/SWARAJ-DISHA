@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, BadgeCheck, ExternalLink, MapPin, MapPinOff, Search } from 'lucide-react';
 import { api } from '../api/client';
+import { useAuth } from '../state/AuthContext';
 import LoadError from './LoadError';
 import { BUCKET_META, formatRate, getBucketMeta } from '../utils/formatters';
 
 export default function PricingDirectory() {
+  const { isOps } = useAuth();
   const [data, setData] = useState({ providers: [], meta: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -276,7 +278,7 @@ export default function PricingDirectory() {
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-2">
-                        {!p.has_map_pin && p.supply_bucket !== 'captive_intel' && (
+                        {isOps && !p.has_map_pin && p.supply_bucket !== 'captive_intel' && (
                           <a
                             href={`/partner-claim?provider_id=${encodeURIComponent(p.provider_id)}`}
                             target="_blank"

@@ -437,7 +437,7 @@ Choices made while building:
 
 Still open:
 
-- [ ] **Docker Compose from clean (2E.7).** The run on 2026-12-23 stopped because drive C: was full. The new `docker-compose.yml` has never started successfully.
+- [x] **Docker Compose from clean (2E.7).** Passed on 2026-12-23 on the second try: both services healthy, UI and API answer, `data/` is read-only, and 23 tests pass in the container. The first try failed because drive C: was full, which also damaged the downloaded Node image.
 - [ ] **GitHub Actions (2E.7).** The workflow is written, but it cannot run until the branch is pushed.
 - [ ] **D5 and D6** need an answer from ESDS.
 - [ ] **A person rehearses `DEMO_SCRIPT.md`** aloud, with a timer.
@@ -467,6 +467,25 @@ Starts only after the demo and a go decision. **3A and 3B come first:** nothing 
 | **3E SWARAJ Bodhi telemetry** | GPU use, NVLink/InfiniBand health, power and pilot benchmarks from ESDS clusters first, then partners by consent. Signed agents, tenant isolation, retention rules. | Pilot results arrive automatically and replace typed-in numbers. |
 
 **Open before Phase 3:** identity provider, hosting site, ERP/CRM in use, legal basis for data collection, and an owner for each stage.
+
+### 3A tasks
+
+- [x] **3A.1 Sign-in.** OpenID Connect, server-side sessions (8 hours at most, 60 minutes idle), sign-out. Off by default (`AUTH_MODE=demo`).
+- [x] **3A.2 Roles on every route.** One policy table; a route that is not listed is refused.
+- [x] **3A.3 Partner scope.** Partners submit and see only their own provider's records.
+- [x] **3A.4 Supplier links** expire, and can be withdrawn or renewed.
+- [x] **3A.5 Audit log** of sign-ins, approvals, exports, sharing and access changes. Append-only.
+- [x] **3A.6 Two-person approval** for live overlays. An Ops Admin who enters a submission counts as the first person.
+- [x] **3A.7 Screens by role**, including a client page with fixed copies of shared files.
+- [ ] **3A.8 Connect ESDS's real identity provider.** Tested only against a local test provider so far.
+
+| Check | Result |
+| :--- | :--- |
+| Backend tests | 395 pass, 104 of them new, including every route against every role |
+| Browser, sign-in on | Presales, two Ops Admins, partner, client, a user with no role, and an ended session |
+| "Internal Demo Mode" label | Gone when sign-in is on; still shown in demo mode, where it is true |
+
+Choices made: roles come only from the identity provider, and changes apply at the next sign-in. SAML is not built; OpenID Connect covers the same need. The app and the API must share a site. Rate limits, TLS and PostgreSQL stay in 3B, so do not expose the app yet.
 
 ---
 
