@@ -22,6 +22,9 @@ export default {
         bronze: '#92400E',
         slateIntel: '#64748B',
       },
+      textColor: {
+        champagne: 'rgb(var(--accent-champagne-text) / <alpha-value>)',
+      },
       fontFamily: {
         display: ['"Bricolage Grotesque"', 'sans-serif'],
         sans: ['"Inter"', 'sans-serif'],

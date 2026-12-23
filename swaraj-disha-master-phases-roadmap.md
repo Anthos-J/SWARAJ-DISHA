@@ -4,8 +4,8 @@
 **Organization:** ESDS Software Solution (ESDS)\
 **Repository:** `Anthos-J/SWARAJ-DISHA` (`main`)\
 **Last audited:** 2026-12-23, against commit `736d961`\
-**Current status:** Phases 1, 2A and 2B are **built**. Stage 0 repairs, Phase 2C and Phase 2D are **done** (2026-12-23).\
-**Next step:** Hardening & demo → Phase 3.
+**Current status:** Phases 1, 2A and 2B are **built**. Stage 0 repairs, Phase 2C and Phase 2D are **done**. Phase 2E is built, with one check and two ESDS decisions open (2026-12-23).\
+**Next step:** Finish the 2E sign-off (section 9) → demo → Phase 3.
 
 **How to use this file:** work top to bottom. Every task has an ID, the files it touches, and a "Done when" test. Do not start a stage until the previous stage's exit gate passes. Tick the box when the task is merged.
 
@@ -42,7 +42,7 @@ There is no login today, so these limits are only enforced by what each response
 | **Stage 0** | Baseline repair (15 findings) | ✅ Done 2026-12-23 |
 | **Phase 2C** | Sovereignty scorecard, executive proposal PDF | ✅ Done 2026-12-23 |
 | **Phase 2D** | Latency rings, freshness watcher | ✅ Done 2026-12-23 |
-| **Phase 2E** | Hardening, branding, docs, demo script | ⏳ **NEXT** |
+| **Phase 2E** | Hardening, branding, docs, demo script | 🟡 Built 2026-12-23; sign-off open |
 | **Phase 3** | Identity, deployment, pipelines, billing, telemetry | 🔮 Post-demo |
 
 ### Audit baseline (2026-12-23, before Stage 0)
@@ -403,16 +403,16 @@ Choices made while building:
 
 ## 9. Phase 2E — Hardening & demo sign-off
 
-- [ ] **2E.1 Branding** — `SWARAJ DISHA` in the nav bar, page title, supplier and partner pages, Excel banners and API title. The UI still says "Global AI Factory Atlas" alone.
-- [ ] **2E.2 Attribution** — the footer is missing on `/vendor-quote` and `/partner-claim`, and in Excel appears only on Sheet 2.
-- [ ] **2E.3 API safety** — remove file paths from `/api/health`; add limits to free-text and list fields; review all SQL for parameters and all errors for leaked detail.
-- [ ] **2E.4 Reliability** — ignore out-of-date responses when users click quickly (dossier, directory); add an error state to Demand Radar, which currently loads forever on failure; add an error boundary around every view.
-- [ ] **2E.5 Load size** — load charts, map and secondary pages on demand. Target: supplier page without the map library.
-- [ ] **2E.6 Layout and access** — 1280 and 1440 px in both themes; keyboard focus and Escape on dialogs; text contrast.
+- [x] **2E.1 Branding** — `SWARAJ DISHA` in the nav bar, page title, supplier and partner pages, Excel banners and API title. The UI still says "Global AI Factory Atlas" alone.
+- [x] **2E.2 Attribution** — the footer is missing on `/vendor-quote` and `/partner-claim`, and in Excel appears only on Sheet 2.
+- [x] **2E.3 API safety** — remove file paths from `/api/health`; add limits to free-text and list fields; review all SQL for parameters and all errors for leaked detail.
+- [x] **2E.4 Reliability** — ignore out-of-date responses when users click quickly (dossier, directory); add an error state to Demand Radar, which currently loads forever on failure; add an error boundary around every view.
+- [x] **2E.5 Load size** — load charts, map and secondary pages on demand. Target: supplier page without the map library.
+- [x] **2E.6 Layout and access** — 1280 and 1440 px in both themes; keyboard focus and Escape on dialogs; text contrast.
 - [ ] **2E.7 Repeatable setup** — lock Python versions; replace the deprecated test-client dependency when FastAPI supports it; run tests and build in GitHub Actions; run Docker Compose once from clean.
-- [ ] **2E.8 Demo reset** — a script that backs up `app_state.db`, then restores the 3 sample briefs. It must ask first and refuse any other path.
-- [ ] **2E.9 Docs** — update `README.md` (still says OpenFreeMap and three sheets) and `AGENTS.md`; create `CLAUDE.md` pointing to `AGENTS.md`. This file is the only roadmap; do not create `PHASES_ROADMAP.md`.
-- [ ] **2E.10 `DEMO_SCRIPT.md`** — a 3-minute click path with a fallback for each step:
+- [x] **2E.8 Demo reset** — a script that backs up `app_state.db`, then restores the 3 sample briefs. It must ask first and refuse any other path.
+- [x] **2E.9 Docs** — update `README.md` (still says OpenFreeMap and three sheets) and `AGENTS.md`; create `CLAUDE.md` pointing to `AGENTS.md`. This file is the only roadmap; do not create `PHASES_ROADMAP.md`.
+- [x] **2E.10 `DEMO_SCRIPT.md`** — a 3-minute click path with a fallback for each step:
 
 | Time | Show | Point |
 | :--- | :--- | :--- |
@@ -423,6 +423,32 @@ Choices made while building:
 | 2:00 | Brokerage Desk margin | What ESDS earns |
 | 2:25 | Client PDF, then approve a partner overlay | Client-ready, and supply grows |
 | 2:50 | Demand Radar | Where to invest next |
+
+### Result (2026-12-23)
+
+| Check | Result |
+| :--- | :--- |
+| Backend tests | 291 of 291 pass (247 earlier + 44 new in `tests/test_phase2e.py`), using the locked versions |
+| Frontend | 18 of 18 tests pass; build passes |
+| Supplier page | About 57 KB of code gzipped, with no map or chart library |
+| Browser | 1280 and 1440 px in both themes; dialogs hold focus and close with Escape; phone width |
+| Demo path | Run twice from a clean reset by an automated click-through, once with the map servers blocked. No person has timed it yet |
+| Data hashes | Unchanged |
+
+Still open:
+
+- [ ] **Docker Compose from clean (2E.7).** The run on 2026-12-23 stopped because drive C: was full. The new `docker-compose.yml` has never started successfully.
+- [ ] **GitHub Actions (2E.7).** The workflow is written, but it cannot run until the branch is pushed.
+- [ ] **D5 and D6** need an answer from ESDS.
+- [ ] **A person rehearses `DEMO_SCRIPT.md`** aloud, with a timer.
+
+Choices made while building:
+
+- The reset builds the new database beside the old one and swaps it in as one step. An early version could leave an empty database if it crashed halfway, which happened once in testing.
+- The reset keeps the `LIVE_*` counter, so IDs are never reused.
+- If CARTO fails or takes over 6 seconds, the map tries OpenFreeMap, then a plain background with a notice.
+- The deal room loads new quotes when the user returns to its tab.
+- Docker ports are open to this computer only, since there is no login.
 
 **Demo sign-off gate:** every box above ticked; D5 and D6 answered; script rehearsed twice from a clean reset, including once with the internet slow or off, since the base map needs it.
 

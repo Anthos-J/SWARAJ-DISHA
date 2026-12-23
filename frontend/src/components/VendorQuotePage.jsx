@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Lock, ShieldCheck, Zap } from 'lucide-react';
 import { api } from '../api/client';
 import { formatInterconnect } from '../utils/formatters';
+import PublicFooter from './PublicFooter';
 
 const INTERCONNECT_OPTIONS = ['unverified_confirm_rfq', 'InfiniBand', 'NVLink', 'RoCE / Ethernet'];
 const COMMITMENT_OPTIONS = ['3-Year Reserved', '2-Year Reserved', '1-Year Reserved', 'On-Demand / Flexible'];
@@ -26,10 +27,12 @@ export default function VendorQuotePage({ token }) {
   });
 
   useEffect(() => {
+    let current = true;
     setLoading(true);
     api
       .getVendorRFQ(token)
       .then((data) => {
+        if (!current) return;
         setRfq(data);
         if (data.existing_quote) {
           setForm({
@@ -43,8 +46,11 @@ export default function VendorQuotePage({ token }) {
           });
         }
       })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .catch((err) => current && setError(err.message))
+      .finally(() => current && setLoading(false));
+    return () => {
+      current = false;
+    };
   }, [token]);
 
   const handleSubmit = async (e) => {
@@ -72,18 +78,19 @@ export default function VendorQuotePage({ token }) {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-obsidian text-sm text-muted">
-        Loading ESDS Blind RFQ Portal...
+        Loading the SWARAJ DISHA quote portal...
       </div>
     );
   }
 
   if (error && !rfq) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-obsidian p-6">
-        <div className="max-w-md rounded-2xl border border-red-500/40 bg-panel p-6 text-center">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-obsidian p-6 text-center">
+        <div className="max-w-md rounded-2xl border border-red-500/40 bg-panel p-6">
           <h1 className="font-display text-lg font-semibold text-ivory">RFQ Link Unavailable</h1>
           <p className="mt-2 text-xs text-red-700 dark:text-red-300">{error}</p>
         </div>
+        <PublicFooter />
       </div>
     );
   }
@@ -101,7 +108,7 @@ export default function VendorQuotePage({ token }) {
             </div>
             <div>
               <h1 className="font-display text-xl font-semibold text-ivory">
-                ESDS Blind RFQ Vendor Quote Portal
+                SWARAJ DISHA — Supplier Quote Portal
               </h1>
               <p className="font-mono text-xs text-champagne">{rfq.anonymized_code}</p>
             </div>
@@ -164,7 +171,7 @@ export default function VendorQuotePage({ token }) {
         {/* Quote Submission */}
         {submitted ? (
           <div className="rounded-2xl border border-emerald-500/50 bg-emerald-500/10 p-6 text-center space-y-2">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
+            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-700 dark:text-emerald-400" />
             <h2 className="font-display text-lg font-semibold text-ivory">
               Binding Quote Submitted
             </h2>
@@ -281,6 +288,7 @@ export default function VendorQuotePage({ token }) {
             </button>
           </form>
         )}
+        <PublicFooter />
       </div>
     </div>
   );

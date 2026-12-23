@@ -405,8 +405,18 @@ NON_MATCHABLE_BUCKETS: frozenset[str] = frozenset(
 )
 
 
-def next_live_facility_id(conn: sqlite3.Connection) -> str:
-    """Allocate the next LIVE_{seq:03d} facility ID. A number is never issued twice.
+def _save_live_counter(conn: sqlite3.Connection, value: int) -> None:
+    conn.execute(
+        """
+        INSERT INTO id_counters (name, last_value) VALUES ('live_facility', ?)
+        ON CONFLICT(name) DO UPDATE SET last_value = excluded.last_value
+        """,
+        (value,),
+    )
+
+
+def last_live_sequence(conn: sqlite3.Connection) -> int:
+    """Return the highest LIVE_* number ever issued.
 
     The last issued number lives in `id_counters`, so rolling back an overlay does not
     free its ID. Older databases have no counter row, so every table that can still
@@ -423,15 +433,25 @@ def next_live_facility_id(conn: sqlite3.Connection) -> str:
             m = re.match(r"^LIVE_(\d+)$", str(r["facility_id"]))
             if m:
                 last_seq = max(last_seq, int(m.group(1)))
-    seq = last_seq + 1
-    conn.execute(
-        """
-        INSERT INTO id_counters (name, last_value) VALUES ('live_facility', ?)
-        ON CONFLICT(name) DO UPDATE SET last_value = excluded.last_value
-        """,
-        (seq,),
-    )
+    return last_seq
+
+
+def next_live_facility_id(conn: sqlite3.Connection) -> str:
+    """Allocate the next LIVE_{seq:03d} facility ID. A number is never issued twice."""
+    seq = last_live_sequence(conn) + 1
+    _save_live_counter(conn, seq)
     return f"LIVE_{seq:03d}"
+
+
+def clear_runtime_data(conn: sqlite3.Connection) -> None:
+    """Empty every runtime table for a demo reset. The LIVE_* counter is kept."""
+    _save_live_counter(conn, last_live_sequence(conn))
+    conn.execute("PRAGMA defer_foreign_keys=ON")  # checked at commit, so table order is free
+    for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+    ).fetchall():
+        if row["name"] != "id_counters":
+            conn.execute(f'DELETE FROM "{row["name"]}"')
 
 
 def make_live_provider_id(provider_name: str, fallback_suffix: str = "") -> str:

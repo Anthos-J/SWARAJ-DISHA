@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { BookOpen, ExternalLink, X } from 'lucide-react';
 import { useAtlas } from '../state/AtlasContext';
+import { ATTRIBUTION } from '../utils/formatters';
+import Dialog from './Dialog';
 
 export default function AttributionFooter() {
   const { attribution } = useAtlas();
   const [modalOpen, setModalOpen] = useState(false);
 
   const footerText =
-    attribution?.short_footer ||
-    'Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · ESDS';
+    attribution?.short_footer || ATTRIBUTION;
 
   return (
     <>
@@ -27,11 +28,10 @@ export default function AttributionFooter() {
       </footer>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/45 dark:bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-2xl border border-hairline bg-panel shadow-panel overflow-hidden">
+        <Dialog labelledBy="sources-title" onClose={() => setModalOpen(false)} className="max-w-2xl">
             <div className="flex items-center justify-between border-b border-hairline bg-elevated px-5 py-3.5">
               <div>
-                <h2 className="font-display text-base font-semibold text-ivory">
+                <h2 id="sources-title" className="font-display text-base font-semibold text-ivory">
                   Sources, Licensing &amp; Data Provenance
                 </h2>
                 <p className="text-xs text-muted">
@@ -40,6 +40,7 @@ export default function AttributionFooter() {
               </div>
               <button
                 onClick={() => setModalOpen(false)}
+                aria-label="Close"
                 className="rounded-lg border border-hairline p-1.5 text-muted hover:text-ivory"
               >
                 <X className="h-4 w-4" />
@@ -83,8 +84,7 @@ export default function AttributionFooter() {
                 </div>
               )}
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
     </>
   );

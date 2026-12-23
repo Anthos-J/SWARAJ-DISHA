@@ -26,14 +26,14 @@ MAP_HIDDEN_FIELDS: frozenset[str] = frozenset(
 
 @router.get("/map")
 def get_map_geojson(
-    buckets: Optional[str] = Query(default=None, description="Comma-separated supply_bucket filter"),
-    country: Optional[str] = Query(default=None),
-    gpu: Optional[str] = Query(default=None),
+    buckets: Optional[str] = Query(default=None, max_length=200, description="Comma-separated supply_bucket filter"),
+    country: Optional[str] = Query(default=None, max_length=200),
+    gpu: Optional[str] = Query(default=None, max_length=200),
     energized_only: bool = Query(default=False),
     show_captive: bool = Query(default=False),
     show_depin: bool = Query(default=False),
     show_consumer: bool = Query(default=False),
-    search: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None, max_length=200),
 ) -> dict[str, Any]:
     """Return filtered GeoJSON FeatureCollection merging atlas.db + live_facility_overlays."""
     requested_buckets = (
@@ -290,9 +290,9 @@ def list_providers(
     unmapped_only: bool = Query(default=False),
     mapped_only: bool = Query(default=False),
     matchable_only: bool = Query(default=False),
-    bucket: Optional[str] = Query(default=None),
-    gpu: Optional[str] = Query(default=None),
-    search: Optional[str] = Query(default=None),
+    bucket: Optional[str] = Query(default=None, max_length=200),
+    gpu: Optional[str] = Query(default=None, max_length=200),
+    search: Optional[str] = Query(default=None, max_length=200),
 ) -> dict[str, Any]:
     """Return all 201 canonical providers dynamically enriched with live_facility_overlays."""
     with get_atlas_conn() as conn, get_state_conn() as state_conn:

@@ -46,16 +46,19 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
     }
   };
 
+  const detailRequestRef = useRef(0);
   const refreshDetail = async (id) => {
     if (!id) return;
+    const requestId = ++detailRequestRef.current; // a slower, older answer must not win
     try {
       const det = await api.getRFQ(id);
+      if (requestId !== detailRequestRef.current) return;
       setRfqDetail(det);
       if (det.dispatches?.length && !benchForm.provider_id) {
         setBenchForm((f) => ({ ...f, provider_id: det.dispatches[0].provider_id }));
       }
     } catch {
-      setRfqDetail(null);
+      if (requestId === detailRequestRef.current) setRfqDetail(null);
     }
   };
 
@@ -65,7 +68,18 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
   }, []);
 
   useEffect(() => {
-    if (activeRfqId) refreshDetail(activeRfqId);
+    if (!activeRfqId) return undefined;
+    refreshDetail(activeRfqId);
+    // Suppliers quote in another tab, so load new quotes when the user comes back to this one
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') refreshDetail(activeRfqId);
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onReturn);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRfqId]);
 
@@ -477,7 +491,7 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
                     >
                       <div className="flex items-center justify-between">
                         <span className="flex items-center gap-1.5 font-semibold text-ivory">
-                          <Activity className="h-3.5 w-3.5 text-emerald-400" />
+                          <Activity className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
                           {b.provider_id}
                         </span>
                         <span

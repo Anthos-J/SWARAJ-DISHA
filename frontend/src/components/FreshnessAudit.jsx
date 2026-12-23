@@ -287,7 +287,7 @@ export default function FreshnessAudit() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search provider, site or link..."
               aria-label="Search links"
-              className="h-8 w-60 rounded-lg border border-hairline bg-obsidian pl-8 pr-2.5 text-xs text-ivory placeholder:text-muted/70"
+              className="h-8 w-60 rounded-lg border border-hairline bg-obsidian pl-8 pr-2.5 text-xs text-ivory placeholder:text-muted"
             />
           </div>
           {FILTERS.map(([key, label, test]) => (
@@ -397,13 +397,13 @@ function AgeRow({ row, bands, name }) {
       <td className="py-2 pr-3 text-left">{name}</td>
       <td className="px-3 py-2 text-right text-ivory">{row.total.toLocaleString()}</td>
       {bands.map((b) => (
-        <td key={b} className={`px-3 py-2 text-right ${row.bands[b] ? 'text-ivory' : 'text-muted/60'}`}>
+        <td key={b} className={`px-3 py-2 text-right ${row.bands[b] ? 'text-ivory' : 'text-muted'}`}>
           {row.bands[b].toLocaleString()}
         </td>
       ))}
       <td
         className={`px-3 py-2 text-right ${
-          row.stale ? 'font-semibold text-amber-800 dark:text-amber-200' : 'text-muted/60'
+          row.stale ? 'font-semibold text-amber-800 dark:text-amber-200' : 'text-muted'
         }`}
       >
         {row.stale.toLocaleString()}

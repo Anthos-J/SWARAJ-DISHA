@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BadgeCheck, CheckCircle2, Info, MapPin, ShieldCheck, Zap } from 'lucide-react';
 import { api } from '../api/client';
+import PublicFooter from './PublicFooter';
 
 const GPU_OPTIONS = [
   'B300',
@@ -224,10 +225,10 @@ export default function PartnerClaimPage() {
             </div>
             <div>
               <h1 className="font-display text-xl font-semibold text-ivory">
-                Partner Capacity Onboarding — Claim Your Pin
+                SWARAJ DISHA — Partner Capacity Onboarding
               </h1>
               <p className="text-xs text-muted">
-                Submit live GPU availability, wholesale pricing &amp; verified coordinates to ESDS Global AI Factory Atlas
+                Submit live GPU availability, wholesale pricing &amp; verified coordinates to claim your pin on the ESDS Global AI Factory Atlas
               </p>
             </div>
           </div>
@@ -582,13 +583,14 @@ export default function PartnerClaimPage() {
             </button>
           </form>
         )}
+        <PublicFooter />
       </div>
     </div>
   );
 }
 
 const inputCls =
-  'h-9 w-full rounded-lg border border-hairline bg-obsidian px-2.5 text-xs text-ivory placeholder:text-muted/70 focus:border-champagne/60 focus:outline-none';
+  'h-9 w-full rounded-lg border border-hairline bg-obsidian px-2.5 text-xs text-ivory placeholder:text-muted focus:border-champagne/60 focus:outline-none';
 
 function Field({ label, children }) {
   return (

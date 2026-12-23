@@ -53,18 +53,21 @@ export default function FacilityDossier() {
   const [showFlagged, setShowFlagged] = useState(false);
 
   useEffect(() => {
-    if (!selectedFacilityId) {
-      setDossier(null);
-      return;
-    }
+    // Clear first, so one site's details never sit under another site's buttons
+    setDossier(null);
+    if (!selectedFacilityId) return undefined;
+    let current = true;
     setLoading(true);
     setError(null);
     setShowFlagged(false);
     api
       .getFacility(selectedFacilityId, { includeWholesale: showWholesale })
-      .then(setDossier)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .then((res) => current && setDossier(res))
+      .catch((err) => current && setError(err.message))
+      .finally(() => current && setLoading(false));
+    return () => {
+      current = false;
+    };
   }, [selectedFacilityId, showWholesale]);
 
   if (!selectedFacilityId) return null;
@@ -109,7 +112,7 @@ export default function FacilityDossier() {
     .filter(Boolean);
 
   return (
-    <aside className="fixed bottom-8 right-0 top-14 z-30 flex w-full max-w-[460px] flex-col border-l border-hairline bg-panel/98 shadow-panel backdrop-blur-lg">
+    <aside aria-label="Facility dossier" className="fixed bottom-8 right-0 top-14 z-30 flex w-full max-w-[460px] flex-col border-l border-hairline bg-panel/98 shadow-panel backdrop-blur-lg">
       {/* Header */}
       <div className="flex items-start justify-between gap-3 border-b border-hairline bg-elevated/90 px-4 py-3.5">
         <div className="min-w-0">
@@ -139,7 +142,7 @@ export default function FacilityDossier() {
               </div>
             </>
           ) : (
-            <div className="text-sm text-muted">Loading Facility Dossier...</div>
+            <div className="text-sm text-muted">{error ? 'Dossier unavailable' : 'Loading Facility Dossier...'}</div>
           )}
         </div>
         <button
@@ -257,7 +260,7 @@ export default function FacilityDossier() {
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div>
                   <div className="text-[10px] uppercase text-muted">Energized Live</div>
-                  <div className={`font-mono text-sm font-semibold tabular-nums ${fac.energized_mw === 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                  <div className={`font-mono text-sm font-semibold tabular-nums ${fac.energized_mw === 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
                     {fac.energized_mw != null ? formatMw(fac.energized_mw) : 'Undisclosed'}
                   </div>
                 </div>
@@ -335,7 +338,7 @@ export default function FacilityDossier() {
               {complianceTags.length > 0 && (
                 <div className="pt-1">
                   <div className="mb-1 flex items-center gap-1 text-[10px] uppercase text-muted">
-                    <ShieldCheck className="h-3 w-3 text-emerald-400" />
+                    <ShieldCheck className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
                     Compliance &amp; Sovereignty Tags
                   </div>
                   <div className="flex flex-wrap gap-1">
@@ -445,7 +448,7 @@ export default function FacilityDossier() {
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                   Verified Live GPU Pricing (Clean)
                 </span>
-                <span className="font-mono text-[10px] text-emerald-400">
+                <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
                   {clean.length} clean rows
                 </span>
               </div>

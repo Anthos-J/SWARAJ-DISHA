@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import os
 import re
 from typing import Any, Optional
@@ -11,8 +12,9 @@ from typing import Any, Optional
 import httpx
 from pypdf import PdfReader
 
-from backend.schemas import ClientBriefInput, ParsedBriefResponse
+from backend.schemas import MAX_BRIEF_CHARS, ClientBriefInput, ParsedBriefResponse
 
+logger = logging.getLogger(__name__)
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 MAX_PDF_PAGES = 100
@@ -294,13 +296,17 @@ def parse_brief(
                 warnings.append("PDF contained no extractable text (possibly scanned image).")
         except PdfLimitError:
             raise
-        except Exception as exc:
-            warnings.append(f"PDF text extraction warning: {exc}")
+        except Exception:
+            logger.warning("PDF text extraction failed", exc_info=True)
+            warnings.append("This PDF could not be read. Paste the text instead.")
 
     combined = "\n\n".join(combined_parts).strip()
     if not combined:
         combined = "Enterprise AI cluster requirement"
         warnings.append("Empty brief text supplied; populated baseline defaults.")
+    if len(combined) > MAX_BRIEF_CHARS:
+        combined = combined[:MAX_BRIEF_CHARS]
+        warnings.append(f"Only the first {MAX_BRIEF_CHARS:,} characters were read.")
 
     # Attempt optional LLM parsers first. Confidential text never leaves this server.
     llm_parsers = () if is_confidential else (("gemini", _try_gemini_parse), ("groq", _try_groq_parse))

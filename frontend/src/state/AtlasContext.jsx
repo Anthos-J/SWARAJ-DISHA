@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { DEFAULT_BROKERAGE_DESK } from '../utils/brokerage';
 import { LATENCY_HUBS } from '../utils/geo';
@@ -123,7 +123,10 @@ export function AtlasProvider({ children }) {
     }
   }, [shortlistIds]);
 
+  // Only the newest request may update the map, however slowly an older one answers
+  const mapRequestRef = useRef(0);
   const fetchMap = useCallback(async (activeFilters) => {
+    const requestId = ++mapRequestRef.current;
     setMapLoading(true);
     setMapError(null);
     try {
@@ -138,12 +141,13 @@ export function AtlasProvider({ children }) {
         search: activeFilters.search || undefined,
       };
       const data = await api.getMap(params);
+      if (requestId !== mapRequestRef.current) return;
       setMapData(data);
       setNavIndex(0);
     } catch (err) {
-      setMapError(err.message || 'Failed to load map data');
+      if (requestId === mapRequestRef.current) setMapError(err.message || 'Failed to load map data');
     } finally {
-      setMapLoading(false);
+      if (requestId === mapRequestRef.current) setMapLoading(false);
     }
   }, []);
 

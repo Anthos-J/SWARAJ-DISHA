@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, BadgeCheck, ExternalLink, MapPin, MapPinOff, Search } from 'lucide-react';
 import { api } from '../api/client';
+import LoadError from './LoadError';
 import { BUCKET_META, formatRate, getBucketMeta } from '../utils/formatters';
 
 export default function PricingDirectory() {
   const [data, setData] = useState({ providers: [], meta: null });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [unmappedOnly, setUnmappedOnly] = useState(false);
   const [mappedOnly, setMappedOnly] = useState(false);
   const [bucket, setBucket] = useState('');
@@ -14,7 +17,9 @@ export default function PricingDirectory() {
   const [sortDir, setSortDir] = useState('asc');
 
   useEffect(() => {
+    let current = true;
     setLoading(true);
+    setError(null);
     api
       .getProviders({
         unmapped_only: unmappedOnly ? 'true' : undefined,
@@ -22,9 +27,13 @@ export default function PricingDirectory() {
         bucket: bucket || undefined,
         search: search || undefined,
       })
-      .then(setData)
-      .finally(() => setLoading(false));
-  }, [unmappedOnly, mappedOnly, bucket, search]);
+      .then((res) => current && setData(res))
+      .catch((err) => current && setError(err.message))
+      .finally(() => current && setLoading(false));
+    return () => {
+      current = false;
+    };
+  }, [unmappedOnly, mappedOnly, bucket, search, attempt]);
 
   const sortedProviders = useMemo(() => {
     const list = [...(data.providers || [])];
@@ -118,12 +127,15 @@ export default function PricingDirectory() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search provider, country, GPU SKU..."
-            className="h-9 w-full rounded-lg border border-hairline bg-panel pl-9 pr-3 text-xs text-ivory placeholder:text-muted/70 focus:border-champagne/60 focus:outline-none"
+            aria-label="Search providers"
+            maxLength={200}
+            className="h-9 w-full rounded-lg border border-hairline bg-panel pl-9 pr-3 text-xs text-ivory placeholder:text-muted focus:border-champagne/60 focus:outline-none"
           />
         </div>
         <select
           value={bucket}
           onChange={(e) => setBucket(e.target.value)}
+          aria-label="Filter by supply bucket"
           className="h-9 rounded-lg border border-hairline bg-panel px-3 text-xs text-ivory focus:border-champagne/60 focus:outline-none"
         >
           <option value="">All Supply Buckets</option>
@@ -134,7 +146,7 @@ export default function PricingDirectory() {
           ))}
         </select>
         <div className="ml-auto font-mono text-xs text-muted tabular-nums">
-          Showing {sortedProviders.length} providers
+          {error ? 'Not loaded' : `Showing ${sortedProviders.length} providers`}
         </div>
       </div>
 
@@ -143,14 +155,14 @@ export default function PricingDirectory() {
         <table className="w-full min-w-[960px] text-left text-xs">
           <thead className="sticky top-0 z-10 border-b border-hairline bg-elevated text-[10px] uppercase tracking-wider text-muted">
             <tr>
-              <Th label="Provider" onClick={() => handleSort('provider_name')} />
-              <Th label="Supply Bucket" onClick={() => handleSort('supply_bucket')} />
+              <Th label="Provider" dir={sortBy === 'provider_name' ? sortDir : null} onClick={() => handleSort('provider_name')} />
+              <Th label="Supply Bucket" dir={sortBy === 'supply_bucket' ? sortDir : null} onClick={() => handleSort('supply_bucket')} />
               <th className="px-3 py-2.5 font-semibold">Map Status</th>
               <th className="px-3 py-2.5 font-semibold">HQ / Footprint</th>
-              <Th label="Clean Rows" onClick={() => handleSort('clean_offering_count')} />
-              <Th label="Min Clean" onClick={() => handleSort('min_clean_usd_hr')} />
-              <Th label="Min H100" onClick={() => handleSort('min_h100_usd_hr')} />
-              <Th label="Min Blackwell" onClick={() => handleSort('min_blackwell_usd_hr')} />
+              <Th label="Clean Rows" dir={sortBy === 'clean_offering_count' ? sortDir : null} onClick={() => handleSort('clean_offering_count')} />
+              <Th label="Min Clean" dir={sortBy === 'min_clean_usd_hr' ? sortDir : null} onClick={() => handleSort('min_clean_usd_hr')} />
+              <Th label="Min H100" dir={sortBy === 'min_h100_usd_hr' ? sortDir : null} onClick={() => handleSort('min_h100_usd_hr')} />
+              <Th label="Min Blackwell" dir={sortBy === 'min_blackwell_usd_hr' ? sortDir : null} onClick={() => handleSort('min_blackwell_usd_hr')} />
               <th className="px-3 py-2.5 font-semibold">Clean Priced GPUs</th>
               <th className="px-3 py-2.5 font-semibold">Actions / URL</th>
             </tr>
@@ -163,7 +175,15 @@ export default function PricingDirectory() {
                 </td>
               </tr>
             )}
+            {!loading && error && (
+              <tr>
+                <td colSpan={10} className="py-12 text-center">
+                  <LoadError message={error} onRetry={() => setAttempt((n) => n + 1)} />
+                </td>
+              </tr>
+            )}
             {!loading &&
+              !error &&
               sortedProviders.map((p) => {
                 const bm = getBucketMeta(p.supply_bucket);
                 const gpus = (p.clean_gpu_list || p.priced_gpus || '')
@@ -271,6 +291,7 @@ export default function PricingDirectory() {
                             href={p.primary_url}
                             target="_blank"
                             rel="noreferrer"
+                            aria-label={`Open ${p.provider_name} website`}
                             className="text-champagne hover:underline"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
@@ -301,16 +322,17 @@ function SpotBadge() {
   );
 }
 
-function Th({ label, onClick }) {
+function Th({ label, dir, onClick }) {
   return (
-    <th
-      onClick={onClick}
-      className="cursor-pointer select-none px-3 py-2.5 font-semibold hover:text-champagne transition-colors"
-    >
-      <span className="inline-flex items-center gap-1">
+    <th aria-sort={dir ? `${dir}ending` : undefined} className="px-3 py-2.5 font-semibold">
+      <button
+        type="button"
+        onClick={onClick}
+        className="inline-flex items-center gap-1 uppercase tracking-wider transition-colors hover:text-champagne"
+      >
         {label}
         <ArrowUpDown className="h-3 w-3 opacity-60" />
-      </span>
+      </button>
     </th>
   );
 }

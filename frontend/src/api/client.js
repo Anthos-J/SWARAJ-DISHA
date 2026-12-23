@@ -1,5 +1,22 @@
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 
+// Validation errors arrive as a list; show the field and the reason, not raw JSON
+function detailText(detail) {
+  if (typeof detail === 'string') return detail;
+  if (!Array.isArray(detail)) return JSON.stringify(detail);
+  return detail
+    .map((d) => `${(d.loc || []).filter((p) => p !== 'body').join(' › ').replaceAll('_', ' ')}: ${d.msg}`)
+    .join('. ');
+}
+
+async function send(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch {
+    throw new Error('Cannot reach the server. Check that it is running, then try again.');
+  }
+}
+
 async function request(path, options = {}) {
   const url = `${API_BASE}${path}`;
   const isFormData = options.body instanceof FormData;
@@ -7,12 +24,12 @@ async function request(path, options = {}) {
     ? options.headers || {}
     : { 'Content-Type': 'application/json', ...(options.headers || {}) };
 
-  const resp = await fetch(url, { ...options, headers });
+  const resp = await send(url, { ...options, headers });
   if (!resp.ok) {
     let detail = `${resp.status} ${resp.statusText}`;
     try {
       const errJson = await resp.json();
-      if (errJson.detail) detail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail);
+      if (errJson.detail) detail = detailText(errJson.detail);
     } catch {
       // ignore json parse failure
     }
@@ -24,14 +41,14 @@ async function request(path, options = {}) {
 }
 
 async function download(path, payload, filename) {
-  const resp = await fetch(`${API_BASE}${path}`, {
+  const resp = await send(`${API_BASE}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
   if (!resp.ok) {
     const body = await resp.json().catch(() => null);
-    const detail = typeof body?.detail === 'string' ? body.detail : `error ${resp.status}`;
+    const detail = body?.detail ? detailText(body.detail) : `error ${resp.status}`;
     throw new Error(`Export failed: ${detail}`);
   }
   const url = window.URL.createObjectURL(await resp.blob());

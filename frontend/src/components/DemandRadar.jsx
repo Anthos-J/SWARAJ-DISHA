@@ -11,6 +11,8 @@ import {
 } from 'recharts';
 import { AlertTriangle, Cpu, IndianRupee, Layers, TrendingUp } from 'lucide-react';
 import { api } from '../api/client';
+import LoadError from './LoadError';
+import legendText from './legendText';
 import { useAtlas } from '../state/AtlasContext';
 import { formatInrCr, formatUsd } from '../utils/formatters';
 
@@ -26,16 +28,30 @@ export default function DemandRadar() {
   const pipeBarColor = isDark ? '#F59E0B' : '#D97706';
   const siteBarColor = isDark ? '#94A3B8' : '#475569';
   const [radar, setRadar] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let current = true;
+    setError(null);
     api
       .getDemandRadar()
-      .then(setRadar)
-      .finally(() => setLoading(false));
-  }, []);
+      .then((res) => current && setRadar(res))
+      .catch((err) => current && setError(err.message));
+    return () => {
+      current = false;
+    };
+  }, [attempt]);
 
-  if (loading || !radar) {
+  if (error) {
+    return (
+      <div className="flex h-full items-center justify-center bg-obsidian text-center">
+        <LoadError message={error} onRetry={() => setAttempt((n) => n + 1)} />
+      </div>
+    );
+  }
+
+  if (!radar) {
     return (
       <div className="flex h-full items-center justify-center bg-obsidian text-sm text-muted">
         Loading ESDS Executive Demand Radar...
@@ -111,6 +127,7 @@ export default function DemandRadar() {
                 <YAxis stroke={axisColor} fontSize={11} />
                 <Tooltip content={<DarkTooltip />} />
                 <Legend
+                  formatter={legendText}
                   wrapperStyle={{ fontSize: '11px', color: axisColor, paddingTop: '6px' }}
                 />
                 <Bar
@@ -179,6 +196,7 @@ export default function DemandRadar() {
                 />
                 <Tooltip content={<DarkTooltip unitMap={{ pipeline_m: '$M', matchable_supply_sites: ' sites' }} />} />
                 <Legend
+                  formatter={legendText}
                   wrapperStyle={{ fontSize: '11px', color: axisColor, paddingTop: '6px' }}
                 />
                 <Bar

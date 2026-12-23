@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from backend.config import get_fx_rate
+from backend.config import ATTRIBUTION, get_fx_rate
 from backend.db import get_atlas_conn, get_state_conn, load_merged_facilities
 
 router = APIRouter(prefix="/api", tags=["analytics"])
@@ -249,7 +249,7 @@ def get_attribution() -> dict[str, Any]:
             for r in conn.execute("SELECT * FROM data_sources_attribution").fetchall()
         ]
     return {
-        "short_footer": "Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · ESDS",
+        "short_footer": ATTRIBUTION,
         "sources": rows,
         "count": len(rows),
     }

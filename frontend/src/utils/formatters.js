@@ -1,3 +1,6 @@
+// Fallback only: the live text comes from /api/attribution
+export const ATTRIBUTION = 'Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · ESDS';
+
 // Distinct minimalist pin palette — ESDS is the ONLY green on the map
 export const BUCKET_META = {
   esds_native: {

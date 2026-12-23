@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 from openpyxl import Workbook
@@ -12,6 +12,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from backend.client_labels import PartnerLabels
+from backend.config import ATTRIBUTION, IST, get_fx_rate
 from backend.engine import (
     HOURS_PER_MONTH,
     ShortlistEvaluation,
@@ -106,6 +107,15 @@ def _write_banner(ws: Any, title: str, subtitle: str, num_cols: int) -> int:
     return 4
 
 
+def _write_footer(ws: Any, row: int, num_cols: int, fx: float) -> None:
+    """Attribution and the INR planning rate, required on every sheet."""
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=num_cols)
+    cell = _put(
+        ws, row, 1, f"{ATTRIBUTION}  |  ₹{fx:g} per USD is a planning assumption, not a forward rate."
+    )
+    cell.font = MUTED_FONT
+
+
 def _style_table_header(ws: Any, row_idx: int, headers: list[str]) -> None:
     for col_idx, text in enumerate(headers, start=1):
         cell = _put(ws, row_idx, col_idx, text)
@@ -137,7 +147,8 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
     # A workbook that carries the margin sheet is an internal file, so it names partners
     internal_file = req.brokerage_scenario is not None and req.include_internal_sheet
     labels = PartnerLabels(enriched, reveal=req.reveal_partner_names or internal_file)
-    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today_str = datetime.now(IST).strftime("%Y-%m-%d")
+    fx = req.brokerage_scenario.fx_usd_to_inr if req.brokerage_scenario else get_fx_rate()
     client_label = req.anonymized_code or ("CONFIDENTIAL CLIENT" if req.is_confidential else req.client_name)
 
     wb = Workbook()
@@ -165,7 +176,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
     ]
     r_idx = _write_banner(
         ws1,
-        "ESDS GLOBAL AI FACTORY ATLAS — EXECUTIVE SHORTLIST",
+        "SWARAJ DISHA — EXECUTIVE SHORTLIST",
         f"Client: {client_label}  |  Cluster: {sizing.gpu_count}× {sizing.selected_gpu} ({sizing.cluster_power_mw:.3f} MW)  |  Generated: {today_str}",
         len(s1_headers),
     )
@@ -197,6 +208,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             cell.fill = fill
             cell.border = THIN_BORDER
             cell.alignment = Alignment(vertical="center", wrap_text=(c_idx in (4, 16)))
+    _write_footer(ws1, r_idx + len(enriched) + 2, len(s1_headers), fx)
     _auto_fit_columns(ws1)
 
     # ── Sheet 2: 3-Year Rent vs Build TCO ──
@@ -217,7 +229,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
     ]
     r2 = _write_banner(
         ws2,
-        "3-YEAR RENT VS. TURNKEY PRIVATE BUILD TCO COMPARISON",
+        "SWARAJ DISHA — 3-YEAR RENT VS. TURNKEY PRIVATE BUILD TCO",
         f"Assumptions: 730 hrs/mo  |  +{req.storage_network_uplift_pct:.0f}% Storage/Net  |  +{req.managed_aiops_pct:.0f}% ESDS AIOps  |  Clean offerings only (68 outliers excluded)",
         len(s2_headers),
     )
@@ -251,14 +263,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             elif c_idx in (5, 6, 7, 8, 9, 10, 12) and isinstance(val, (int, float)):
                 cell.number_format = "$#,##0"
 
-    note_row = r2 + len(enriched) + 2
-    ws2.merge_cells(start_row=note_row, start_column=1, end_row=note_row, end_column=len(s2_headers))
-    nc = ws2.cell(
-        row=note_row,
-        column=1,
-        value="Attribution: Data: Epoch AI (CC BY 4.0) · American Compute (amcompute.com/gpu-cloud-prices) · EuroHPC JU · ESDS Software Solution.",
-    )
-    nc.font = MUTED_FONT
+    _write_footer(ws2, r2 + len(enriched) + 2, len(s2_headers), fx)
     _auto_fit_columns(ws2)
 
     # ── Sheet 3: Blind RFQ Spec Sheet ──
@@ -266,7 +271,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
     s3_headers = ["Section", "Parameter / Checklist Item", "Required Value / Verification Note"]
     r3 = _write_banner(
         ws3,
-        "ANONYMIZED BLIND RFQ SPECIFICATION SHEET",
+        "SWARAJ DISHA — ANONYMIZED BLIND RFQ SPECIFICATION",
         f"Reference Code: {req.anonymized_code or 'ESDS-BLIND-DRAFT'}  |  Client Identity Protected via ESDS Gateway",
         len(s3_headers),
     )
@@ -296,6 +301,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             cell.fill = fill
             cell.border = THIN_BORDER
             cell.alignment = Alignment(vertical="center", wrap_text=(c_idx == 3))
+    _write_footer(ws3, r3 + len(spec_rows) + 2, len(s3_headers), fx)
     _auto_fit_columns(ws3, min_w=18, max_w=72)
 
     # ── Optional Sheet 4: ESDS Brokerage Margin (INTERNAL ONLY — omitted for client files) ──
@@ -318,7 +324,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             ws4,
             2,
             1,
-            f"ESDS Brokerage Margin & SWARAJ Stack Simulator  |  {scen.gpu_count}× {scen.gpu_label}  |  {scen.contract_months} Months  |  Generated: {today_str}",
+            f"SWARAJ DISHA — ESDS Brokerage Margin  |  {scen.gpu_count}× {scen.gpu_label}  |  {scen.contract_months} Months  |  Generated: {today_str}",
         )
         c2.fill = ACCENT_FILL
         c2.font = ACCENT_FONT
@@ -427,6 +433,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
                     ws4.cell(row=r, column=c_idx).border = THIN_BORDER
                     ws4.cell(row=r, column=c_idx).font = BODY_FONT
 
+        _write_footer(ws4, ws4.max_row + 2, s4_cols, fx)
         _auto_fit_columns(ws4, min_w=16, max_w=46)
 
     buf = io.BytesIO()

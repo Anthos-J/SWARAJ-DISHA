@@ -48,12 +48,12 @@ export default function TopNavBar() {
           <div className="flex h-8 w-8 items-center justify-center rounded-md border border-champagne/40 bg-champagne/10 shadow-glow">
             <Zap className="h-4 w-4 text-champagne" />
           </div>
-          <div className="leading-tight whitespace-nowrap">
+          <div className="hidden leading-tight whitespace-nowrap md:block">
             <div className="font-display text-[13px] font-semibold tracking-tight text-ivory group-hover:text-champagne transition-colors">
-              Global AI Factory Atlas
+              SWARAJ DISHA
             </div>
-            <div className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
-              ESDS Software Solution
+            <div className="text-[10px] text-muted">
+              Global AI Factory Atlas · ESDS
             </div>
           </div>
         </button>
@@ -61,13 +61,15 @@ export default function TopNavBar() {
         <div className="hidden h-6 w-px bg-hairline lg:block" />
 
         {/* View Switcher */}
-        <nav className="flex shrink-0 items-center gap-0.5 rounded-lg border border-hairline bg-obsidian p-0.5">
+        <nav aria-label="Views" className="flex shrink-0 items-center gap-0.5 rounded-lg border border-hairline bg-obsidian p-0.5">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeView === id;
             return (
               <button
                 key={id}
                 onClick={() => setActiveView(id)}
+                aria-label={label}
+                aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-[11px] font-medium transition-all ${
                   active
                     ? 'bg-panel text-champagne shadow-[inset_0_0_0_1px_rgba(180,138,62,0.4)]'
@@ -75,7 +77,7 @@ export default function TopNavBar() {
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{label}</span>
+                <span className="hidden lg:inline">{label}</span>
                 {id === 'compare' && shortlistIds.length > 0 && (
                   <span className="ml-0.5 rounded bg-champagne/20 px-1 py-0.2 font-mono text-[10px] font-semibold text-champagne tabular-nums">
                     {shortlistIds.length}
@@ -97,7 +99,7 @@ export default function TopNavBar() {
 
       {/* Live KPI Pills + CTA */}
       <div className="flex shrink-0 items-center gap-1">
-        <div className="hidden xl:flex items-center gap-1">
+        <div className={`hidden items-center gap-1 ${activeMatch ? 'min-[1400px]:flex' : 'xl:flex'}`}>
           <KpiPill label="Sites" value={kpis?.matchable_sites ?? '—'} />
           <KpiPill label="ESDS" value={kpis?.esds_native_sites ?? '—'} accent="emerald" />
           <KpiPill
@@ -139,7 +141,7 @@ export default function TopNavBar() {
           className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-ctaBg px-2.5 py-1.5 text-[11px] font-semibold text-ctaFg hover:bg-ctaHover transition-colors shadow-glow"
         >
           <Sparkles className="h-3.5 w-3.5" />
-          <span>New Brief</span>
+          <span className="sr-only sm:not-sr-only">New Brief</span>
         </button>
       </div>
     </header>

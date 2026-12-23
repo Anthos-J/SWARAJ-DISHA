@@ -6,11 +6,13 @@ import json
 from typing import Any, Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from backend.db import get_state_conn
 from backend.engine import client_rate_for, evaluate_shortlist, run_match, to_client_view
 from backend.rfp_parser import MAX_PDF_BYTES, PdfLimitError, parse_brief
 from backend.schemas import (
+    MAX_BRIEF_CHARS,
     ClientBriefInput,
     CompareEvaluateRequest,
     CompareResponse,
@@ -34,19 +36,26 @@ async def parse_client_brief(
     """Accept either JSON {raw_text, is_confidential} or multipart form with PDF file."""
     content_type = request.headers.get("content-type", "").lower()
     if "application/json" in content_type:
-        body = await request.json()
-        return parse_brief(
-            raw_text=str(body.get("raw_text") or body.get("text") or ""),
-            is_confidential=bool(body.get("is_confidential", False)),
+        try:
+            body = await request.json()
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="The request is not valid JSON.") from exc
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=422, detail="Send a JSON object with raw_text.")
+        raw_text = str(body.get("raw_text") or body.get("text") or "")
+        is_confidential = bool(body.get("is_confidential", False))
+        file = None
+    if raw_text and len(raw_text) > MAX_BRIEF_CHARS:
+        raise HTTPException(
+            status_code=413, detail=f"The brief is longer than {MAX_BRIEF_CHARS:,} characters."
         )
 
     # Read one byte past the limit, so an oversized upload is never held in memory whole
     pdf_bytes = await file.read(MAX_PDF_BYTES + 1) if file is not None else None
     try:
-        return parse_brief(
-            raw_text=raw_text,
-            pdf_bytes=pdf_bytes,
-            is_confidential=is_confidential,
+        # PDF and AI parsing can take seconds, so keep other requests moving meanwhile
+        return await run_in_threadpool(
+            parse_brief, raw_text=raw_text, pdf_bytes=pdf_bytes, is_confidential=is_confidential
         )
     except PdfLimitError as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from exc

@@ -34,7 +34,7 @@ from reportlab.platypus import (
 )
 
 from backend.client_labels import PartnerLabels
-from backend.config import IST, get_fx_rate
+from backend.config import ATTRIBUTION, IST, get_fx_rate
 from backend.engine import (
     COLO_USD_PER_KW_MONTH,
     ESDS_ELEVATION_GAP,
@@ -60,7 +60,6 @@ from backend.sovereignty import build_scorecard, infer_sector, infer_target
 FONT_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
 FONT, BOLD = "AtlasSans", "AtlasSans-Bold"
 
-ATTRIBUTION = "Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · ESDS"
 LEGAL_LINE = "Indicative — not legal advice or a binding offer"
 INTERNAL_STAMP = "CONFIDENTIAL — ESDS INTERNAL PRESALES ONLY"
 

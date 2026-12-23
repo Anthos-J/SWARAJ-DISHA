@@ -12,6 +12,10 @@ WorkloadType = Literal["pre_training", "fine_tuning", "inference", "hybrid_train
 PrecisionType = Literal["fp16", "bf16", "fp8"]
 OwnershipMode = Literal["rent_cloud", "build_own", "either"]
 SectorType = Literal["general", "bfsi", "government"]
+MAX_BRIEF_CHARS = 200_000  # a long RFP; longer text is refused, longer PDF text is cut
+IdText = Annotated[str, Field(min_length=1, max_length=80)]
+ShortText = Annotated[str, Field(max_length=100)]
+ComplianceList = Annotated[list[ShortText], Field(max_length=30)]
 SovereigntyBand = Literal["Pass", "Conditional", "Gap"]
 DispatchStatus = Literal["pending", "quoted", "shortlisted"]
 
@@ -29,20 +33,20 @@ class ClientBriefInput(BaseModel):
 
     client_name: str = Field(default="Confidential Enterprise Client", min_length=1, max_length=200)
     is_confidential: bool = False
-    raw_input_text: Optional[str] = None
+    raw_input_text: Optional[str] = Field(default=None, max_length=MAX_BRIEF_CHARS)
     workload_type: WorkloadType = "pre_training"
     model_params_b: float = Field(default=70.0, gt=0.1, le=2000.0)
     concurrent_users: int = Field(default=1000, ge=0, le=50_000_000)
     precision: PrecisionType = "bf16"
-    requested_gpu: Optional[str] = None
+    requested_gpu: Optional[ShortText] = None
     requested_gpu_count: Optional[int] = Field(default=None, ge=1, le=131072)
     ownership_mode: OwnershipMode = "rent_cloud"
-    target_region: Optional[str] = None
-    residency_country: Optional[str] = None
-    compliance_required: list[str] = Field(default_factory=list)
+    target_region: Optional[ShortText] = None
+    residency_country: Optional[ShortText] = None
+    compliance_required: ComplianceList = Field(default_factory=list)
     timeline_weeks: int = Field(default=13, ge=1, le=260)
     contract_months: int = Field(default=36, ge=1, le=120)
-    max_budget_usd: Optional[float] = Field(default=None, gt=0)
+    max_budget_usd: Optional[float] = Field(default=None, gt=0, le=1e12)
     include_depin: bool = False
     include_consumer: bool = False
     storage_network_uplift_pct: float = Field(default=12.0, ge=0.0, le=100.0)
@@ -246,16 +250,16 @@ class SavedBriefSummary(BaseModel):
 
 
 class RFQCreateRequest(BaseModel):
-    brief_id: Optional[str] = None
-    facility_ids: list[str] = Field(..., min_length=1, max_length=5)
-    client_label: Optional[str] = None
+    brief_id: Optional[IdText] = None
+    facility_ids: list[IdText] = Field(..., min_length=1, max_length=5)
+    client_label: Optional[str] = Field(default=None, max_length=200)
     is_confidential: bool = True
-    gpu_label: Optional[str] = None
+    gpu_label: Optional[ShortText] = None
     gpu_count: Optional[int] = Field(default=None, ge=1, le=131072)
-    cluster_power_mw: Optional[float] = Field(default=None, ge=0.0)
+    cluster_power_mw: Optional[float] = Field(default=None, ge=0.0, le=10_000.0)
     contract_months: int = Field(default=36, ge=1, le=120)
     timeline_weeks: int = Field(default=13, ge=1, le=260)
-    compliance_required: list[str] = Field(default_factory=list)
+    compliance_required: ComplianceList = Field(default_factory=list)
     requires_high_speed_fabric: bool = True
     residency_country: Optional[str] = Field(default=None, max_length=100)
     ownership_mode: Optional[OwnershipMode] = None
@@ -286,8 +290,8 @@ class VendorQuoteSubmit(BaseModel):
 
 
 class BenchmarkCreate(BaseModel):
-    rfq_id: str
-    provider_id: str
+    rfq_id: IdText
+    provider_id: IdText
     nccl_busbw_gbps: float = Field(..., ge=0.0, le=5000.0)
     tokens_per_sec: float = Field(..., ge=0.0, le=1_000_000.0)
     storage_read_gbps: float = Field(..., ge=0.0, le=5000.0)
@@ -396,24 +400,24 @@ class ShortlistEvaluationRequest(BaseModel):
     Without an active brief, `ownership_mode` is "either" and nothing is required.
     """
 
-    brief_id: Optional[str] = None
-    facility_ids: list[str] = Field(..., min_length=1, max_length=5)
+    brief_id: Optional[IdText] = None
+    facility_ids: list[IdText] = Field(..., min_length=1, max_length=5)
     gpu_label: str = Field(default="B300", min_length=1, max_length=60)
     gpu_count: int = Field(default=64, ge=1, le=131072)
     contract_months: int = Field(default=36, ge=1, le=120)
     timeline_weeks: int = Field(default=13, ge=1, le=260)
     storage_network_uplift_pct: float = Field(default=12.0, ge=0.0, le=100.0)
     managed_aiops_pct: float = Field(default=8.0, ge=0.0, le=100.0)
-    client_name: str = "Confidential Enterprise Client"
+    client_name: str = Field(default="Confidential Enterprise Client", max_length=200)
     is_confidential: bool = True
-    compliance_required: list[str] = Field(default_factory=list)
+    compliance_required: ComplianceList = Field(default_factory=list)
     workload_type: WorkloadType = "pre_training"
     model_params_b: float = Field(default=70.0, gt=0.1, le=2000.0)
     concurrent_users: int = Field(default=1000, ge=0, le=50_000_000)
     precision: PrecisionType = "bf16"
     ownership_mode: OwnershipMode = "either"
-    target_region: Optional[str] = None
-    residency_country: Optional[str] = None
+    target_region: Optional[ShortText] = None
+    residency_country: Optional[ShortText] = None
     include_depin: bool = False
     include_consumer: bool = False
     brokerage_scenario: Optional[BrokerageSimulationRequest] = None
@@ -450,7 +454,7 @@ class BrokerageVendorItem(BaseModel):
 
 class BOQExportRequest(ShortlistEvaluationRequest):
     anonymized_code: Optional[str] = Field(default=None, max_length=120)
-    brokerage_items: Optional[list[BrokerageVendorItem]] = None
+    brokerage_items: Optional[list[BrokerageVendorItem]] = Field(default=None, max_length=20)
     # False keeps the ESDS client rate on the client sheets but leaves out the margin sheet
     include_internal_sheet: bool = True
     # Internal switch (decision D2): client files otherwise say "Partner A". ESDS is always named.
@@ -468,13 +472,13 @@ class ProposalPDFRequest(ShortlistEvaluationRequest):
 
 
 class SovereigntyScorecardRequest(BaseModel):
-    facility_ids: list[str] = Field(..., min_length=1, max_length=5)
+    facility_ids: list[IdText] = Field(..., min_length=1, max_length=5)
     target_residency: str = Field(default="India", max_length=100)
     sector: SectorType = "general"
     include_esds_wrapper: bool = False
     # Both legs of the match's split plan, scored beside the shortlist
-    split_training_facility_id: Optional[str] = None
-    split_inference_facility_id: Optional[str] = None
+    split_training_facility_id: Optional[IdText] = None
+    split_inference_facility_id: Optional[IdText] = None
 
 
 class ScorecardEvidence(BaseModel):
@@ -567,8 +571,8 @@ SubmissionType = Literal["claim_existing_pin", "map_unmapped_provider", "new_fac
 
 class PartnerSubmissionCreate(BaseModel):
     submission_type: SubmissionType
-    facility_id: Optional[str] = None
-    provider_id: Optional[str] = None
+    facility_id: Optional[str] = Field(default=None, max_length=80)
+    provider_id: Optional[str] = Field(default=None, max_length=80)
     provider_name: Optional[str] = Field(default=None, max_length=200)
     site_name: Optional[str] = Field(default=None, max_length=240)
     supply_bucket: str = Field(default="neocloud", max_length=60)

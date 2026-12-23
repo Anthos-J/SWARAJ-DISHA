@@ -21,6 +21,7 @@ import {
   formatUsd,
   getBucketMeta,
 } from '../utils/formatters';
+import legendText from './legendText';
 import { buildBrokerageScenario } from '../utils/brokerage';
 import BlindRFQDealRoom from './BlindRFQDealRoom';
 import SovereigntyScorecard, { sovereigntyDefaults } from './SovereigntyScorecard';
@@ -559,7 +560,7 @@ export default function ComparisonTCO() {
                         color: isDark ? '#F5F2EB' : '#0F172A',
                       }}
                     />
-                    <Legend wrapperStyle={{ fontSize: '10px' }} />
+                    <Legend formatter={legendText} wrapperStyle={{ fontSize: '10px' }} />
                     <Bar dataKey="wholesaleM" name="Wholesale Cost ($M)" stackId="a" fill={isDark ? '#64748B' : '#475569'} radius={[0, 0, 0, 0]} />
                     <Bar dataKey="swarajM" name="SWARAJ + Ops ($M)" stackId="a" fill={isDark ? '#10B981' : '#059669'} />
                     <Bar dataKey="spreadM" name="Spread ($M)" stackId="a" fill={isDark ? '#D6B472' : '#D97706'} radius={[0, 4, 4, 0]} />
@@ -628,7 +629,7 @@ export default function ComparisonTCO() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-elevated/70 px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-5">
           <span>
-            Envelope: <strong className="font-mono text-emerald-400">{visible ? `${visible.sizing.cluster_power_mw.toFixed(3)} MW` : '—'}</strong>
+            Envelope: <strong className="font-mono text-emerald-700 dark:text-emerald-400">{visible ? `${visible.sizing.cluster_power_mw.toFixed(3)} MW` : '—'}</strong>
           </span>
           <span>
             Turnkey CapEx: <strong className="font-mono text-champagne">{turnkeyText(visible, 'turnkey_capex_usd')}</strong>
@@ -740,7 +741,7 @@ export default function ComparisonTCO() {
                         </span>
                       </td>
                       <td className="px-3 py-2.5 font-mono tabular-nums text-ivory">
-                        <span className={m.energized_mw === 0 ? 'text-amber-400' : 'text-emerald-400'}>
+                        <span className={m.energized_mw === 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}>
                           {formatMw(m.energized_mw)}
                         </span>
                         <span className="text-muted"> / {formatMw(m.peak_planned_mw)}</span>
@@ -776,9 +777,9 @@ export default function ComparisonTCO() {
                       </td>
                       <td className="px-3 py-2.5 font-mono tabular-nums">
                         {m.tco.delay_risk_active ? (
-                          <span className="text-amber-400">{formatUsd(m.tco.cost_of_delay_monthly_usd)}/mo</span>
+                          <span className="text-amber-700 dark:text-amber-400">{formatUsd(m.tco.cost_of_delay_monthly_usd)}/mo</span>
                         ) : (
-                          <span className="text-emerald-400">Ready</span>
+                          <span className="text-emerald-700 dark:text-emerald-400">Ready</span>
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-right">
@@ -786,6 +787,7 @@ export default function ComparisonTCO() {
                           onClick={() => toggleShortlist(m.facility_id)}
                           className="rounded border border-hairline p-1.5 text-muted hover:text-red-400"
                           title="Remove from shortlist"
+                          aria-label={`Remove ${m.site_name} from shortlist`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -828,7 +830,7 @@ export default function ComparisonTCO() {
                       color: isDark ? '#F5F2EB' : '#0F172A',
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px', color: isDark ? '#A8A29E' : '#475569' }} />
+                  <Legend formatter={legendText} wrapperStyle={{ fontSize: '11px', color: isDark ? '#A8A29E' : '#475569' }} />
                   <Bar dataKey="onDemandM" name="On-Demand Rental ($M)" fill="#EA580C" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="reservedM" name="Best Reserved Rental ($M)" fill={isDark ? '#10B981' : '#059669'} radius={[4, 4, 0, 0]} />
                   <Bar dataKey="turnkeyM" name="Turnkey Build CapEx+OpEx ($M)" fill={isDark ? '#D6B472' : '#B48A3E'} radius={[4, 4, 0, 0]} />

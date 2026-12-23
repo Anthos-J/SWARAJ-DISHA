@@ -3,6 +3,7 @@ import { FileUp, Lock, Sparkles, Upload, X } from 'lucide-react';
 import { api } from '../api/client';
 import { useAtlas } from '../state/AtlasContext';
 import { EXECUTIVE_PRESETS } from '../utils/formatters';
+import Dialog from './Dialog';
 
 const DEFAULT_FORM = {
   client_name: 'Confidential Enterprise Client',
@@ -156,12 +157,12 @@ export default function BriefIntakeModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/45 dark:bg-black/80 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-hairline bg-panel shadow-panel">
+    <Dialog labelledBy="brief-title" onClose={() => setBriefModalOpen(false)} className="max-w-3xl">
+      <div className="flex max-h-[90vh] flex-col">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-hairline bg-elevated px-5 py-4">
           <div>
-            <h2 className="font-display text-lg font-semibold text-ivory">
+            <h2 id="brief-title" className="font-display text-lg font-semibold text-ivory">
               Client Requirement Portal &amp; Match Engine
             </h2>
             <p className="text-xs text-muted">
@@ -170,6 +171,7 @@ export default function BriefIntakeModal() {
           </div>
           <button
             onClick={() => setBriefModalOpen(false)}
+            aria-label="Close"
             className="rounded-lg border border-hairline p-1.5 text-muted hover:text-ivory"
           >
             <X className="h-4 w-4" />
@@ -260,7 +262,7 @@ export default function BriefIntakeModal() {
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
                 placeholder="Paste client RFP summary or describe target model size, GPU ask, residency, and timeline..."
-                className="w-full rounded-xl border border-hairline bg-obsidian p-3 text-xs text-ivory placeholder:text-muted/70 focus:border-champagne/60 focus:outline-none"
+                className="w-full rounded-xl border border-hairline bg-obsidian p-3 text-xs text-ivory placeholder:text-muted focus:border-champagne/60 focus:outline-none"
               />
               <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-hairline bg-obsidian/70 px-4 py-3 text-xs text-muted hover:border-champagne/50">
                 <span className="flex items-center gap-2">
@@ -443,7 +445,7 @@ export default function BriefIntakeModal() {
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

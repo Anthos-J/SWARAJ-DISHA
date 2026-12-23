@@ -16,6 +16,7 @@ __pycache__/
 backend/app_state.db
 backend/app_state.db-wal
 backend/app_state.db-shm
+backend/backups/
 
 # Frontend dependencies & build outputs
 frontend/node_modules/

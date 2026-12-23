@@ -61,8 +61,10 @@ export default function MapFilterBar() {
             type="text"
             value={filters.search}
             onChange={(e) => setFilters((p) => ({ ...p, search: e.target.value }))}
-            placeholder="Search site, city, GPU..."
-            className="h-8 w-44 rounded-lg border border-hairline bg-obsidian pl-8 pr-2.5 text-xs text-ivory placeholder:text-muted/70 focus:border-champagne focus:outline-none"
+            placeholder="Site, city, GPU..."
+            aria-label="Search sites"
+            maxLength={200}
+            className="h-8 w-36 rounded-lg border border-hairline bg-obsidian pl-8 pr-2.5 text-xs text-ivory placeholder:text-muted focus:border-champagne focus:outline-none"
           />
         </div>
 
@@ -75,7 +77,8 @@ export default function MapFilterBar() {
               <button
                 key={b}
                 onClick={() => toggleBucket(b)}
-                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all ${
+                aria-pressed={active}
+                className={`flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-medium transition-all ${
                   active
                     ? bm.bgClass
                     : 'border-hairline bg-obsidian text-muted hover:border-ivory/30 hover:text-ivory'
@@ -98,7 +101,7 @@ export default function MapFilterBar() {
           value={filters.country}
           onChange={(e) => setFilters((p) => ({ ...p, country: e.target.value }))}
           aria-label="Filter by country"
-          className="h-8 rounded-lg border border-hairline bg-obsidian px-2 text-xs text-ivory focus:border-champagne focus:outline-none"
+          className="h-8 w-36 rounded-lg border border-hairline bg-obsidian px-2 text-xs text-ivory focus:border-champagne focus:outline-none"
         >
           <option value="">All Countries (45)</option>
           {(meta?.countries || []).map((c) => (
@@ -113,7 +116,7 @@ export default function MapFilterBar() {
           value={filters.gpu}
           onChange={(e) => setFilters((p) => ({ ...p, gpu: e.target.value }))}
           aria-label="Filter by GPU SKU"
-          className="h-8 rounded-lg border border-hairline bg-obsidian px-2 text-xs text-ivory focus:border-champagne focus:outline-none"
+          className="h-8 w-28 rounded-lg border border-hairline bg-obsidian px-2 text-xs text-ivory focus:border-champagne focus:outline-none"
         >
           <option value="">All GPUs</option>
           {(meta?.gpus || []).map((g) => (
@@ -126,6 +129,8 @@ export default function MapFilterBar() {
         {/* Energized MW > 0 Toggle */}
         <button
           onClick={() => setFilters((p) => ({ ...p, energized_only: !p.energized_only }))}
+          title="Only sites with disclosed live power above 0 MW"
+          aria-pressed={filters.energized_only}
           className={`flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
             filters.energized_only
               ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-500/15 dark:text-emerald-300'
@@ -133,13 +138,21 @@ export default function MapFilterBar() {
           }`}
         >
           <Zap className="h-3 w-3" />
-          <span>Energized &gt; 0 MW</span>
+          <span>Energized</span>
         </button>
 
         {/* Intel Layers Popover */}
-        <div className="relative">
+        <div
+          className="relative"
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || !intelOpen) return;
+            e.stopPropagation(); // the first Escape closes only this menu
+            setIntelOpen(false);
+          }}
+        >
           <button
             onClick={() => setIntelOpen((v) => !v)}
+            aria-expanded={intelOpen}
             className={`flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
               intelActiveCount > 0
                 ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/50 dark:bg-amber-500/15 dark:text-amber-300'
@@ -199,6 +212,7 @@ export default function MapFilterBar() {
         <button
           onClick={resetFilters}
           title="Reset all filters"
+          aria-label="Reset all filters"
           className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-obsidian text-muted hover:text-ivory"
         >
           <RotateCcw className="h-3.5 w-3.5" />
@@ -246,6 +260,7 @@ export default function MapFilterBar() {
           <button
             onClick={() => navigateSite(-1)}
             title="Previous site (← Arrow)"
+            aria-label="Previous site"
             className="flex h-6 items-center gap-1 rounded-md border border-hairline bg-obsidian px-2 text-[11px] font-medium text-ivory hover:border-champagne hover:text-champagne"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
@@ -257,6 +272,7 @@ export default function MapFilterBar() {
           <button
             onClick={() => navigateSite(1)}
             title="Next site (→ Arrow)"
+            aria-label="Next site"
             className="flex h-6 items-center gap-1 rounded-md border border-hairline bg-obsidian px-2 text-[11px] font-medium text-ivory hover:border-champagne hover:text-champagne"
           >
             <span className="hidden sm:inline">Next</span>

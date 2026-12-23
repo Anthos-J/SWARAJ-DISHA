@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url';
 import { Layers, X } from 'lucide-react';
 import { useAtlas } from '../state/AtlasContext';
@@ -20,8 +21,23 @@ const OPENFREEMAP_STYLES = {
   dark: 'https://tiles.openfreemap.org/styles/dark',
 };
 
-function getStyleUrl(theme, useFallback = false) {
-  if (useFallback) return OPENFREEMAP_STYLES[theme] || OPENFREEMAP_STYLES.light;
+// Last resort when no map server answers: a plain background, so pins and rings still work
+const PLAIN_STYLE = {
+  version: 8,
+  sources: {},
+  layers: [{ id: 'background', type: 'background', paint: {} }],
+};
+const PLAIN_STEP = 2;
+
+// The map is rebuilt each time its view opens, so remember which move was already made
+let lastFlownTs = 0;
+
+const STYLE_TIMEOUT_MS = 6000;
+
+// Steps: 0 = CARTO, 1 = OpenFreeMap, 2 = plain background
+function getStyle(theme, step) {
+  if (step >= PLAIN_STEP) return PLAIN_STYLE;
+  if (step === 1) return OPENFREEMAP_STYLES[theme] || OPENFREEMAP_STYLES.light;
   const base = CARTO_STYLES[theme] || CARTO_STYLES.light;
   const key = (import.meta.env.VITE_CARTO_API_KEY || '').trim();
   return key ? `${base}?key=${encodeURIComponent(key)}` : base;
@@ -597,8 +613,10 @@ export default function WarRoomMap() {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const styleReadyRef = useRef(false);
-  const fallbackAttemptedRef = useRef({ light: false, dark: false });
+  const styleStepRef = useRef({ light: 0, dark: 0 });
+  const styleTimerRef = useRef(null);
   const initialThemeRef = useRef(null);
+  const loadStyleRef = useRef(null);
 
   const {
     mapData,
@@ -610,6 +628,7 @@ export default function WarRoomMap() {
     theme,
     showCityLabels,
     latencyHub,
+    shortlistIds,
   } = useAtlas();
 
   if (initialThemeRef.current === null) initialThemeRef.current = theme;
@@ -617,6 +636,7 @@ export default function WarRoomMap() {
   const [multiPicker, setMultiPicker] = useState(null);
   const [hoverTip, setHoverTip] = useState(null);
   const [mapReady, setMapReady] = useState(false);
+  const [plainMap, setPlainMap] = useState(false);
 
   const enrichedGeoJSON = useMemo(() => {
     const matchLookup = new Map();
@@ -681,7 +701,7 @@ export default function WarRoomMap() {
     const startTheme = initialThemeRef.current || 'light';
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: getStyleUrl(startTheme, false),
+      style: getStyle(startTheme, 0),
       center: [55, 22],
       zoom: 2.2,
       minZoom: 1.6,
@@ -707,6 +727,8 @@ export default function WarRoomMap() {
 
     const handleStyleLoad = () => {
       styleReadyRef.current = true;
+      window.clearTimeout(styleTimerRef.current);
+      setPlainMap(styleStepRef.current[latestRef.current.theme] >= PLAIN_STEP);
       const {
         enrichedGeoJSON: fac,
         arcGeoJSON: arc,
@@ -722,14 +744,23 @@ export default function WarRoomMap() {
 
     map.on('style.load', handleStyleLoad);
 
-    // Fallback to OpenFreeMap Positron / Dark if CARTO fails before style.load
-    map.on('error', () => {
+    // Move to the next map source when one fails, or takes too long, before its style loads
+    const tryNextStyle = () => {
       const currentTheme = latestRef.current.theme || 'light';
-      if (!styleReadyRef.current && !fallbackAttemptedRef.current[currentTheme]) {
-        fallbackAttemptedRef.current[currentTheme] = true;
-        map.setStyle(getStyleUrl(currentTheme, true));
-      }
-    });
+      if (styleReadyRef.current || styleStepRef.current[currentTheme] >= PLAIN_STEP) return;
+      styleStepRef.current[currentTheme] += 1;
+      loadStyleRef.current(currentTheme);
+    };
+    loadStyleRef.current = (nextTheme) => {
+      map.setStyle(getStyle(nextTheme, styleStepRef.current[nextTheme]));
+      startStyleTimer();
+    };
+    const startStyleTimer = () => {
+      window.clearTimeout(styleTimerRef.current);
+      styleTimerRef.current = window.setTimeout(tryNextStyle, STYLE_TIMEOUT_MS);
+    };
+    startStyleTimer();
+    map.on('error', tryNextStyle);
 
     map.on('click', (e) => {
       if (!styleReadyRef.current || !map.getLayer('facilities-circles')) return;
@@ -801,6 +832,7 @@ export default function WarRoomMap() {
     mapRef.current = map;
 
     return () => {
+      window.clearTimeout(styleTimerRef.current);
       map.remove();
       mapRef.current = null;
       styleReadyRef.current = false;
@@ -815,8 +847,16 @@ export default function WarRoomMap() {
     appliedThemeRef.current = theme;
     styleReadyRef.current = false;
     setMapReady(false);
-    map.setStyle(getStyleUrl(theme, fallbackAttemptedRef.current[theme]));
+    loadStyleRef.current(theme);
   }, [theme]);
+
+  const retryBaseMap = () => {
+    styleStepRef.current = { light: 0, dark: 0 };
+    styleReadyRef.current = false;
+    setPlainMap(false);
+    setMapReady(false);
+    loadStyleRef.current(theme);
+  };
 
   // Toggle city labels instantly without reloading style JSON
   useEffect(() => {
@@ -880,7 +920,8 @@ export default function WarRoomMap() {
   // Smooth flyTo on keyboard nav or card click
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !flyTarget) return;
+    if (!map || !mapReady || !flyTarget || flyTarget.ts === lastFlownTs) return;
+    lastFlownTs = flyTarget.ts;
     map.flyTo({
       center: [flyTarget.lng, flyTarget.lat],
       zoom: flyTarget.zoom || 5.5,
@@ -895,6 +936,18 @@ export default function WarRoomMap() {
   return (
     <div className="relative h-full w-full" style={{ backgroundColor: bgFallback }}>
       <div ref={containerRef} className="h-full w-full" />
+
+      {plainMap && (
+        <div
+          role="status"
+          className="absolute bottom-28 right-14 z-20 flex items-center gap-3 rounded-lg border border-hairline bg-panel px-3 py-2 text-[11px] text-ivory shadow-panel"
+        >
+          <span>Background map unavailable. Site positions are still correct.</span>
+          <button onClick={retryBaseMap} className="font-medium text-champagne hover:underline">
+            Try again
+          </button>
+        </div>
+      )}
 
       {/* Hover Tooltip */}
       {hoverTip && !multiPicker && (
@@ -941,6 +994,11 @@ export default function WarRoomMap() {
         <div
           className="absolute z-30 w-[290px] rounded-xl border border-champagne/60 bg-panel/98 p-2.5 shadow-panel backdrop-blur-xl"
           style={{ left: multiPicker.x, top: multiPicker.y }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation(); // the first Escape closes only this list
+            setMultiPicker(null);
+          }}
         >
           <div className="mb-2 flex items-center justify-between border-b border-hairline pb-1.5">
             <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-champagne">
@@ -949,6 +1007,8 @@ export default function WarRoomMap() {
             </span>
             <button
               onClick={() => setMultiPicker(null)}
+              aria-label="Close"
+              autoFocus
               className="rounded p-0.5 text-muted hover:text-ivory"
             >
               <X className="h-3.5 w-3.5" />
@@ -991,8 +1051,10 @@ export default function WarRoomMap() {
 
       {/* Compact Bottom-Left Legend — 6 clean solid dots only */}
       <div
-        className={`pointer-events-auto absolute bottom-4 z-10 hidden sm:flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-xl border border-hairline bg-panel/95 px-3 py-2 text-[10px] text-muted shadow-panel backdrop-blur-md transition-all ${
-          activeMatch && matchRailOpen ? 'left-[412px]' : 'left-3'
+        className={`pointer-events-auto absolute z-10 hidden sm:flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-xl border border-hairline bg-panel/95 px-3 py-2 text-[10px] text-muted shadow-panel backdrop-blur-md transition-all ${
+          activeMatch && matchRailOpen
+            ? `left-[412px] ${shortlistIds.length ? 'bottom-[72px]' : 'bottom-4'}`
+            : 'bottom-4 left-3'
         }`}
       >
         {[

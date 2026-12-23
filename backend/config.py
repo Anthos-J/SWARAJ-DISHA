@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 DEFAULT_USD_TO_INR_RATE = 85.0
+ATTRIBUTION = "Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · ESDS"  # required on every surface
 IST = timezone(timedelta(hours=5, minutes=30))  # "today" in reports and PDFs is the date in India
 
 

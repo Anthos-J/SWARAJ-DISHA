@@ -12,6 +12,7 @@
   --text-ivory: 15 23 42;           /* #0F172A primary ink */
   --text-muted: 71 85 105;          /* #475569 secondary text */
   --accent-champagne: 180 138 62;   /* #B48A3E subtle gold telemetry accent */
+  --accent-champagne-text: 126 92 32; /* #7E5C20 same gold, dark enough for text */
   --btn-primary-bg: 15 23 42;       /* #0F172A deep slate CTA */
   --btn-primary-hover: 30 41 59;    /* #1E293B hover */
   --btn-primary-fg: 255 255 255;    /* #FFFFFF crisp white */
@@ -29,6 +30,7 @@ html.dark {
   --text-ivory: 245 242 235;        /* #F5F2EB */
   --text-muted: 168 162 158;        /* #A8A29E */
   --accent-champagne: 214 180 114;  /* #D6B472 */
+  --accent-champagne-text: 214 180 114;
   --btn-primary-bg: 214 180 114;    /* #D6B472 */
   --btn-primary-hover: 226 194 130; /* #E2C282 */
   --btn-primary-fg: 12 11 10;       /* #0C0B0A */
@@ -44,6 +46,16 @@ html.dark {
     background-color: rgb(var(--bg-obsidian));
     color: rgb(var(--text-ivory));
     font-family: 'Inter', sans-serif;
+  }
+
+  ::placeholder {
+    color: rgb(var(--text-muted));
+    opacity: 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent-champagne));
+    outline-offset: 2px;
   }
 
   ::-webkit-scrollbar {
@@ -97,7 +109,7 @@ html.dark .maplibregl-ctrl-group button {
   border: 1px solid rgb(var(--border-hairline));
 }
 .maplibregl-ctrl-attrib a {
-  color: rgb(var(--accent-champagne)) !important;
+  color: rgb(var(--accent-champagne-text)) !important;
 }
 
 /* Range slider adaptive */

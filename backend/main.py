@@ -1,4 +1,4 @@
-"""FastAPI entrypoint for Global AI Factory Atlas (ESDS Software Solution)."""
+"""FastAPI entrypoint for SWARAJ DISHA, the Global AI Factory Atlas (ESDS Software Solution)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,7 @@ from typing import Any, AsyncGenerator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend import db  # first: loads .env before any other backend module
-from backend.db import ATLAS_DB_PATH, get_atlas_conn, get_state_conn, init_state_db
+from backend.db import get_atlas_conn, get_state_conn, init_state_db  # first: loads .env
 from backend.pricing_ml import get_pricing_evaluator
 from backend.routers import (
     analytics_routes,
@@ -32,9 +31,9 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(
-    title="Global AI Factory Atlas API",
+    title="SWARAJ DISHA API",
     description=(
-        "ESDS Software Solution — Global AI Factory Intelligence, Matchmaking, "
+        "Global AI Factory Atlas · ESDS Software Solution — Matchmaking, "
         "TCO Simulator, Brokerage Deal Desk, Fair-Market Quote ML, and Live Partner Overlay."
     ),
     version="2.0.0",
@@ -98,8 +97,8 @@ def health_check() -> dict[str, Any]:
     ml_stats = get_pricing_evaluator().get_model_stats().model_dump()
     return {
         "status": "ok",
-        "atlas_db": {"path": str(ATLAS_DB_PATH), "mode": "read_only", "counts": atlas_counts},
-        "state_db": {"path": str(db.STATE_DB_PATH), "mode": "read_write", "counts": state_counts},
+        "atlas_db": {"mode": "read_only", "counts": atlas_counts},
+        "state_db": {"mode": "read_write", "counts": state_counts},
         "pricing_ml": {
             "training_rows": ml_stats["training_rows"],
             "imputed_row_count": ml_stats["imputed_row_count"],

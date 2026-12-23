@@ -53,6 +53,7 @@ export default function MatchResultsRail() {
         <button
           onClick={() => setMatchRailOpen(false)}
           title="Hide rail"
+          aria-label="Hide match results"
           className="rounded-lg border border-hairline p-1 text-muted hover:text-ivory"
         >
           <X className="h-3.5 w-3.5" />
@@ -214,12 +215,12 @@ export default function MatchResultsRail() {
               {/* Quick meta */}
               {m.risks.length > 0 && (
                 <div className="mt-2 flex items-start gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/5 dark:text-amber-200/90">
-                  <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0 text-amber-400" />
+                  <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0 text-amber-700 dark:text-amber-400" />
                   <span className="line-clamp-2">{m.risks[0]}</span>
                 </div>
               )}
               {m.energized_mw === 0 && (
-                <div className="mt-1 flex items-center gap-1 text-[10px] text-amber-400">
+                <div className="mt-1 flex items-center gap-1 text-[10px] text-amber-700 dark:text-amber-400">
                   <Zap className="h-3 w-3" /> 0 MW energized today
                 </div>
               )}
@@ -237,7 +238,7 @@ function MiniStat({ label, value, accent = 'default' }) {
       <div className="text-[9px] uppercase text-muted truncate">{label}</div>
       <div
         className={`font-mono text-[11px] font-semibold tabular-nums truncate ${
-          accent === 'champagne' ? 'text-champagne' : accent === 'emerald' ? 'text-emerald-400' : 'text-ivory'
+          accent === 'champagne' ? 'text-champagne' : accent === 'emerald' ? 'text-emerald-700 dark:text-emerald-400' : 'text-ivory'
         }`}
       >
         {value}

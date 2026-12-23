@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../api/client';
+import Dialog from './Dialog';
 import { useAtlas } from '../state/AtlasContext';
 import { formatMw, formatRate, getBucketMeta } from '../utils/formatters';
 import { FairMarketBadge } from './BlindRFQDealRoom';
@@ -340,7 +341,7 @@ export default function PartnerAdminQueue() {
                         placeholder="Optional ESDS Ops reviewer note…"
                         value={notesById[s.submission_id] || ''}
                         onChange={(e) => setNotesById((prev) => ({ ...prev, [s.submission_id]: e.target.value }))}
-                        className="h-9 flex-1 min-w-[200px] rounded-lg border border-hairline bg-obsidian px-3 text-xs text-ivory placeholder:text-muted/70"
+                        className="h-9 flex-1 min-w-[200px] rounded-lg border border-hairline bg-obsidian px-3 text-xs text-ivory placeholder:text-muted"
                       />
                       <div className="flex items-center gap-2">
                         <button
@@ -458,7 +459,7 @@ export default function PartnerAdminQueue() {
                 value={unmappedSearch}
                 onChange={(e) => setUnmappedSearch(e.target.value)}
                 placeholder="Search unmapped matchable clouds (e.g. Verda, Indosat)..."
-                className="h-9 w-full rounded-lg border border-hairline bg-panel pl-9 pr-3 text-xs text-ivory placeholder:text-muted/70"
+                className="h-9 w-full rounded-lg border border-hairline bg-panel pl-9 pr-3 text-xs text-ivory placeholder:text-muted"
               />
             </div>
 
@@ -511,14 +512,14 @@ export default function PartnerAdminQueue() {
 
       {/* Attach City & Promote Modal (No auto-fake coords!) */}
       {promoteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+        <Dialog labelledBy="promote-title" onClose={() => setPromoteTarget(null)} className="max-w-lg">
           <form
             onSubmit={submitPromote}
-            className="w-full max-w-lg rounded-2xl border border-hairline bg-panel p-5 space-y-4 shadow-panel"
+            className="max-h-[90vh] space-y-4 overflow-y-auto p-5"
           >
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="font-display text-base font-semibold text-ivory">
+                <h2 id="promote-title" className="font-display text-base font-semibold text-ivory">
                   Attach City &amp; Promote — {promoteTarget.provider_name}
                 </h2>
                 <p className="text-[11px] text-muted">
@@ -529,6 +530,7 @@ export default function PartnerAdminQueue() {
               <button
                 type="button"
                 onClick={() => setPromoteTarget(null)}
+                aria-label="Close"
                 className="rounded p-1 text-muted hover:text-ivory"
               >
                 <X className="h-4 w-4" />
@@ -656,7 +658,7 @@ export default function PartnerAdminQueue() {
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );
