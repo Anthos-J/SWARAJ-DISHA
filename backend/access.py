@@ -53,6 +53,11 @@ POLICY: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/export/boq"): STAFF,
     ("POST", "/api/export/proposal-pdf"): STAFF,
     ("GET", "/api/analytics/demand-radar"): STAFF,
+    # ESDS rate card
+    ("GET", "/api/rate-card"): STAFF,
+    ("POST", "/api/rate-card/estimate"): STAFF,
+    ("GET", "/api/rate-card/template"): STAFF,
+    ("POST", "/api/rate-card/upload"): OPS,
     # Partners
     ("GET", "/api/partners/me"): SUPPLY,
     ("GET", "/api/partners/my-submissions"): SUPPLY,

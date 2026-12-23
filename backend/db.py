@@ -291,6 +291,14 @@ def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
                 revoked_at TEXT
             );
 
+            CREATE TABLE IF NOT EXISTS rate_cards (
+                card_id TEXT PRIMARY KEY,
+                is_sample INTEGER NOT NULL,
+                content_json TEXT NOT NULL,
+                uploaded_by TEXT NOT NULL,
+                uploaded_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS audit_log (
                 audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 at TEXT NOT NULL,

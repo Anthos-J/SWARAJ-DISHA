@@ -17,6 +17,8 @@ import statistics
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from backend import rate_card
+from backend.config import get_fx_rate
 from backend.db import get_atlas_conn, get_state_conn, load_merged_facilities, new_id, utc_now_iso
 from backend.pricing_ml import normalize_commitment_tier
 from backend.schemas import (
@@ -27,8 +29,12 @@ from backend.schemas import (
     FacilityMatch,
     FacilityTCO,
     FitSubScores,
+    MarketPrice,
     MatchResponse,
     PricingOption,
+    RateCardCostLine,
+    RateCardEstimate,
+    RateCardEstimateRequest,
     SizingOutput,
     SplitLeg,
     SplitPlan,
@@ -1206,6 +1212,8 @@ class MatchContext:
     global_median: Optional[float]
     global_min: Optional[float]
     global_od_median: Optional[float]
+    esds_card: Optional[rate_card.RateCard]
+    fx_usd_to_inr: float
 
 
 def build_match_context(spec: ClientBriefInput) -> tuple[SizingOutput, MatchContext]:
@@ -1218,6 +1226,7 @@ def build_match_context(spec: ClientBriefInput) -> tuple[SizingOutput, MatchCont
     global_median, global_min, global_od_median = _compute_clean_market_benchmarks(
         clean_offerings, sizing.selected_gpu
     )
+    card = rate_card.load_active()
     return sizing, MatchContext(
         facilities=load_match_facilities(),
         offerings_by_provider=offerings_by_provider,
@@ -1225,6 +1234,8 @@ def build_match_context(spec: ClientBriefInput) -> tuple[SizingOutput, MatchCont
         global_median=global_median,
         global_min=global_min,
         global_od_median=global_od_median,
+        esds_card=None if card.is_sample and spec.hide_sample_prices else card,
+        fx_usd_to_inr=get_fx_rate(),
     )
 
 
@@ -1260,6 +1271,29 @@ def _live_offering(
         "checked_date": str(fac.get("live_approved_at") or "")[:10] or None,
         "price_source": "partner_verified_live",
     }
+
+
+def _rate_card_pricing(
+    fac: dict[str, Any], target_gpu: str, months: int, interconnect: str, ctx: MatchContext
+) -> Optional[PricingOption]:
+    """ESDS's own price for this exact GPU. The card is for ESDS sites in India only."""
+    if ctx.esds_card is None or fac["supply_bucket"] != "esds_native" or fac["country"] != "India":
+        return None
+    years = rate_card.term_for_months(months)
+    inr = ctx.esds_card.gpu_rate(target_gpu, years) if years else None
+    if inr is None:
+        return None
+    return PricingOption(
+        gpu_label=target_gpu,
+        commitment_tier=f"rate_card_{years}yr",
+        usd_per_gpu_hour=round(inr / ctx.fx_usd_to_inr, 4),
+        inr_per_gpu_hour=inr,
+        interconnect=interconnect,
+        checked_date=(ctx.esds_card.uploaded_at or "")[:10] or None,
+        pricing_status="esds_rate_card",
+        price_source="esds_rate_card",
+        is_sample=ctx.esds_card.is_sample,
+    )
 
 
 def evaluate_facility(
@@ -1319,7 +1353,19 @@ def evaluate_facility(
         # Guardrail #4: flag unverified_confirm_rfq cleanly without any score penalty
         risks.append("Interconnect unverified in public pricing — confirm InfiniBand/NVLink via RFQ.")
 
-    if effective_off and effective_off.get("usd_per_gpu_hour") is not None:
+    card_pricing = (
+        _rate_card_pricing(fac, target_gpu, spec.contract_months, interconnect, ctx)
+        if live_off is None
+        else None
+    )
+    if card_pricing is not None:
+        # The price is shown and costed, but the score above never sees it
+        pricing = card_pricing
+        kind = "Sample ESDS" if pricing.is_sample else "ESDS"
+        reasons = hw_r + rd_r + [f"{kind} rate-card price. It does not change the fit score."] + cp_r + tr_r
+        if live_ic_verified is not None:
+            reasons.append(f"Partner-verified interconnect confirmed: {live_ic_verified}.")
+    elif effective_off and effective_off.get("usd_per_gpu_hour") is not None:
         pricing = PricingOption(
             offering_id=str(effective_off.get("offering_id")),
             gpu_label=str(effective_off.get("gpu_label")),
@@ -1633,4 +1679,93 @@ def run_match(spec: ClientBriefInput, top_k: int = 12) -> MatchResponse:
         tco_summary=tco_summary,
         created_at=utc_now_iso(),
         spec=spec,
+    )
+
+
+class RateCardLineError(ValueError):
+    """The estimate asks for something the active card does not price. Safe to show."""
+
+
+def estimate_from_rate_card(req: RateCardEstimateRequest) -> RateCardEstimate:
+    """Price a need from the ESDS card, next to other companies' public price for the same GPU.
+
+    The comparison is GPU price only, because other companies' service prices are not public.
+    Partner live rates are confidential wholesale prices, so they are left out.
+    """
+    spec = ClientBriefInput(
+        requested_gpu=req.gpu_label,
+        requested_gpu_count=req.gpu_count,
+        contract_months=req.term_years * 12,
+        residency_country="India" if req.india_only else None,
+    )
+    sizing, ctx = build_match_context(spec)
+    card, fx = ctx.esds_card, ctx.fx_usd_to_inr
+    assert card is not None  # only hide_sample_prices removes it
+    if card.is_expired:
+        raise RateCardLineError("The rate card has expired. Upload a new one to price this.")
+    gpu = sizing.selected_gpu
+    inr = card.gpu_rate(gpu, req.term_years)
+    months = req.term_years * 12
+
+    lines: list[RateCardCostLine] = []
+    if inr is not None:
+        lines.append(
+            RateCardCostLine(
+                label=f"{gpu} GPUs",
+                detail=f"{req.gpu_count:,} × {rate_card.format_inr(inr)} × {months * HOURS_PER_MONTH:,} hours",
+                total_inr=round(req.gpu_count * inr * months * HOURS_PER_MONTH, 2),
+            )
+        )
+    by_name = {s.name: s for s in card.services}
+    for item in req.services:
+        service = by_name.pop(item.name, None)
+        price = service.price(req.term_years) if service else None
+        if service is None or price is None:
+            raise RateCardLineError("A chosen service has no price for this term on the current rate card.")
+        periods = months if service.billing == "monthly" else 1
+        lines.append(
+            RateCardCostLine(
+                label=service.name,
+                detail=f"{item.quantity:,g} × {rate_card.format_inr(price)} per {service.unit}"
+                + (f" × {months} months" if service.billing == "monthly" else ", one-time"),
+                total_inr=round(item.quantity * price * periods, 2),
+            )
+        )
+    total = round(sum(line.total_inr for line in lines), 2) if inr is not None else None
+
+    cheapest: dict[str, FacilityMatch] = {}
+    for m in _rank_eligible(spec, sizing, ctx):
+        rate = m.pricing.usd_per_gpu_hour
+        if rate is None or m.pricing.price_source != "atlas_clean" or m.pricing.gpu_label != gpu:
+            continue
+        cheapest.setdefault(m.provider_id, m)
+    rows = sorted(
+        (
+            MarketPrice(
+                provider_name=m.provider_name,
+                country=m.country,
+                commitment_tier=m.pricing.commitment_tier or "",
+                usd_per_gpu_hour=m.pricing.usd_per_gpu_hour,
+                inr_per_gpu_hour=round(m.pricing.usd_per_gpu_hour * fx, 2),
+                vs_esds_pct=round((m.pricing.usd_per_gpu_hour * fx / inr - 1) * 100, 1) if inr else None,
+            )
+            for m in cheapest.values()
+            if m.pricing.usd_per_gpu_hour is not None
+        ),
+        key=lambda r: r.usd_per_gpu_hour,
+    )
+    return RateCardEstimate(
+        gpu_label=gpu,
+        gpu_count=req.gpu_count,
+        term_years=req.term_years,
+        is_sample=card.is_sample,
+        fx_usd_to_inr=fx,
+        esds_inr_per_gpu_hour=inr,
+        esds_usd_per_gpu_hour=round(inr / fx, 4) if inr is not None else None,
+        lines=lines,
+        total_inr=total,
+        total_usd=round(total / fx, 2) if total is not None else None,
+        market=rows[:10],
+        market_companies=len(rows),
+        market_median_usd=round(statistics.median(r.usd_per_gpu_hour for r in rows), 4) if rows else None,
     )

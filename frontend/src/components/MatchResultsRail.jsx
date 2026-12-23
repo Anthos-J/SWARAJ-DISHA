@@ -8,6 +8,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import SampleTag from './SampleTag';
 import { useAtlas } from '../state/AtlasContext';
 import { clientRateFromWholesale } from '../utils/brokerage';
 import { formatRate, formatUsd, getBucketMeta } from '../utils/formatters';
@@ -192,7 +193,8 @@ export default function MatchResultsRail() {
                   <div className="text-xs font-semibold text-ivory leading-snug">{m.site_name}</div>
                   <div className="text-[10px] text-muted">
                     {m.provider_name} · {m.country} ·{' '}
-                    <span className="font-mono text-champagne">{displayRate(m)}</span>
+                    <span className="font-mono text-champagne">{displayRate(m)}</span>{' '}
+                    {m.pricing.is_sample && <SampleTag />}
                   </div>
                 </div>
                 <div className="shrink-0 text-right">

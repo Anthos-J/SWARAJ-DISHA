@@ -126,6 +126,9 @@ export const COMMITMENT_LABELS = {
   reserved_3yr_plus: '3-Yr+ Reserved',
   reserved_unspecified: 'Reserved (Unspec.)',
   indicative_quote: 'Indicative Quote',
+  rate_card_1yr: 'ESDS 1-Yr Rate',
+  rate_card_3yr: 'ESDS 3-Yr Rate',
+  rate_card_5yr: 'ESDS 5-Yr Rate',
 };
 
 export const EXECUTIVE_PRESETS = [
@@ -235,6 +238,17 @@ export function formatRate(val) {
 export function formatMw(val) {
   if (val === null || val === undefined || Number.isNaN(Number(val))) return 'Undisclosed';
   return `${Number(val).toLocaleString('en-US', { maximumFractionDigits: 1 })} MW`;
+}
+
+const INR = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 });
+
+// Rupees in full, or in lakh and crore when compact. An empty price is never shown as zero.
+export function formatInr(val, compact = false) {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return 'Enterprise Quote';
+  const num = Number(val);
+  if (compact && num >= 9_995_000) return `₹${(num / 10_000_000).toFixed(2)} Cr`;
+  if (compact && num >= 100_000) return `₹${(num / 100_000).toFixed(2)} lakh`;
+  return INR.format(num);
 }
 
 export function formatInrCr(val) {

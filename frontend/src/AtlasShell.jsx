@@ -12,6 +12,7 @@ import TopNavBar from './components/TopNavBar';
 const WarRoomMap = lazy(() => import('./components/WarRoomMap'));
 const FacilityDossier = lazy(() => import('./components/FacilityDossier'));
 const ComparisonTCO = lazy(() => import('./components/ComparisonTCO'));
+const RateCard = lazy(() => import('./components/RateCard'));
 const PricingDirectory = lazy(() => import('./components/PricingDirectory'));
 const DemandRadar = lazy(() => import('./components/DemandRadar'));
 const PartnerAdminQueue = lazy(() => import('./components/PartnerAdminQueue'));
@@ -125,6 +126,11 @@ function AtlasShell() {
         {activeView === 'compare' && (
           <View key="compare" name="TCO & Deal Room">
             <ComparisonTCO />
+          </View>
+        )}
+        {activeView === 'rates' && (
+          <View key="rates" name="The Rate Card">
+            <RateCard />
           </View>
         )}
         {activeView === 'directory' && (

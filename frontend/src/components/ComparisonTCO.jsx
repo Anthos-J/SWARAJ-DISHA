@@ -15,6 +15,7 @@ import { useAtlas } from '../state/AtlasContext';
 import { useAuth } from '../state/AuthContext';
 import {
   COMMITMENT_LABELS,
+  formatInr,
   formatInrCr,
   formatInterconnect,
   formatMw,
@@ -26,6 +27,7 @@ import legendText from './legendText';
 import { buildBrokerageScenario } from '../utils/brokerage';
 import BlindRFQDealRoom from './BlindRFQDealRoom';
 import ShareDialog from './ShareDialog';
+import SampleTag from './SampleTag';
 import SovereigntyScorecard, { sovereigntyDefaults } from './SovereigntyScorecard';
 
 const GPU_OPTIONS = [
@@ -49,6 +51,9 @@ const MIN_COUNT_SLIDER_MAX = 1024;
 const MIN_TERM_SLIDER_MAX = 60;
 // Used only when no client brief is active: nothing is assumed about compliance or residency
 const NO_BRIEF_TIMELINE_WEEKS = 13;
+
+// ESDS's own rate is what a client pays, never a partner's wholesale cost
+const partnerRate = ({ pricing }) => (pricing.price_source === 'esds_rate_card' ? null : pricing.usd_per_gpu_hour);
 
 const FALLBACK_DEFAULT_SHORTLIST = ['ESDS_002', 'IND_001', 'IND_003', 'IND_006'];
 
@@ -222,13 +227,14 @@ export default function ComparisonTCO() {
 
   const toMillions = (usd) => (usd != null ? Number((usd / 1_000_000).toFixed(2)) : null);
   const chartData = rows.map(({ match }) => ({
-    name: match.provider_name.replace('Software Solution', '').trim().slice(0, 18),
+    name: `${match.provider_name.replace('Software Solution', '').trim().slice(0, 18)}${match.pricing.is_sample ? ' (SAMPLE)' : ''}`,
     onDemandM: toMillions(match.tco.total_on_demand_usd),
     reservedM: toMillions(match.tco.total_rental_usd),
     turnkeyM: toMillions(match.tco.turnkey_total_usd),
   }));
 
   const delayCount = rows.filter(({ match }) => match.tco.delay_risk_active).length;
+  const showsSamples = rows.some(({ match }) => match.pricing.is_sample);
   const showsClientRates = rows.some(({ match }) => match.pricing.price_source === 'esds_client_rate');
 
   // Call backend /api/brokerage/simulate so UI and Excel Sheet 4 share one source of truth
@@ -310,7 +316,7 @@ export default function ComparisonTCO() {
           ? rows.map(({ match }) => ({
               provider_name: match.provider_name,
               site_name: match.site_name,
-              wholesale_usd_hr: match.pricing.usd_per_gpu_hour,
+              wholesale_usd_hr: partnerRate(match),
             }))
           : null,
       });
@@ -520,11 +526,11 @@ export default function ComparisonTCO() {
                 raw={brokerageDesk.spreadPct}
                 onChange={(v) => updateBrokerageDesk({ spreadPct: v })}
               />
-              {rows.some(({ match }) => match.pricing.usd_per_gpu_hour != null) && (
+              {rows.some(({ match }) => partnerRate(match) != null) && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] text-muted">Prefill from shortlist:</span>
                   {rows
-                    .filter(({ match }) => match.pricing.usd_per_gpu_hour != null)
+                    .filter(({ match }) => partnerRate(match) != null)
                     .map(({ match }) => (
                       <button
                         key={match.facility_id}
@@ -709,6 +715,12 @@ export default function ComparisonTCO() {
               </button>
             </div>
           )}
+          {showsSamples && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+              <SampleTag /> ESDS prices here are made up for the demo. They are also marked in the Excel and PDF files, and
+              left out of files shared with a client.
+            </div>
+          )}
           {deskMode === 'client' && showsClientRates && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-elevated/70 px-3 py-2 text-xs text-ivory">
               <span>
@@ -783,7 +795,12 @@ export default function ComparisonTCO() {
                       <td className="px-3 py-2.5 font-mono tabular-nums text-ivory">
                         {m.pricing.usd_per_gpu_hour != null ? (
                           <div>
-                            <div className="font-semibold text-champagne">{formatRate(m.pricing.usd_per_gpu_hour)}</div>
+                            <div className="flex items-center gap-1.5 font-semibold text-champagne">
+                              {formatRate(m.pricing.usd_per_gpu_hour)} {m.pricing.is_sample && <SampleTag />}
+                            </div>
+                            {m.pricing.inr_per_gpu_hour != null && (
+                              <div className="text-[10px] text-muted">{formatInr(m.pricing.inr_per_gpu_hour)} on the rate card</div>
+                            )}
                             <div className="text-[10px] text-muted">
                               {COMMITMENT_LABELS[m.pricing.commitment_tier] || m.pricing.commitment_tier}
                               {isLive && ' · partner wholesale'}
@@ -833,7 +850,7 @@ export default function ComparisonTCO() {
                   {contractMonths}-Month Rent vs. Turnkey Private Build Comparison ($ Millions)
                 </h2>
                 <p className="text-[11px] text-muted">
-                  Only verified clean offerings plotted for rental bars; unpriced providers require Blind RFQ quote.
+                  Rental bars use verified clean prices, and the ESDS rate card for ESDS sites. Unpriced providers need a Blind RFQ quote.
                 </p>
               </div>
               <span className="rounded border border-hairline bg-obsidian px-2 py-1 font-mono text-[10px] text-muted">

@@ -48,6 +48,7 @@ from backend.engine import (
     to_client_view,
 )
 from backend.exporter import OWNERSHIP_LABELS, InvalidShortlistError
+from backend.rate_card import SAMPLE_NOTICE
 from backend.schemas import (
     FacilityMatch,
     ProposalPDFRequest,
@@ -84,6 +85,9 @@ TIER_LABELS = {
     "reserved_1yr": "1-year reserved",
     "reserved_short": "Short-term reserved",
     "reserved_unspecified": "Reserved, term not stated",
+    "rate_card_1yr": "ESDS 1-year rate",
+    "rate_card_3yr": "ESDS 3-year rate",
+    "rate_card_5yr": "ESDS 5-year rate",
     "on_demand": "On-demand",
 }
 INTERCONNECT_CONFIRM = "Confirm via RFQ"
@@ -109,6 +113,7 @@ TITLE = _style("title", 20, bold=True)
 H2 = _style("h2", 11.5, bold=True, spaceBefore=5, spaceAfter=3)
 BODY = _style("body", 8.5)
 SMALL = _style("small", 7, color=MUTED)
+SAMPLE = _style("sample", 7, bold=True, color=STAMP_RED)
 CELL = _style("cell", 7.2)
 CELL_BOLD = _style("cellb", 7.2, bold=True)
 CELL_RIGHT = _style("cellr", 7.2, alignment=TA_RIGHT)
@@ -165,6 +170,7 @@ class _NumberedCanvas(Canvas):
     """Draws the footer once the page count is known."""
 
     internal = False
+    has_samples = False
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -185,6 +191,10 @@ class _NumberedCanvas(Canvas):
             self.drawString(MARGIN, 10.5 * mm, ATTRIBUTION)
             self.drawString(MARGIN, 7.3 * mm, LEGAL_LINE)
             self.drawRightString(A4[0] - MARGIN, 10.5 * mm, f"Page {self._pageNumber} of {total}")
+            if self.has_samples:
+                self.setFillColor(STAMP_RED)
+                self.setFont(BOLD, 6.5)
+                self.drawString(MARGIN, 4.1 * mm, SAMPLE_NOTICE)
             if self.internal:
                 self.setFillColor(STAMP_RED)
                 self.setFont(BOLD, 6.5)
@@ -193,10 +203,14 @@ class _NumberedCanvas(Canvas):
         super().save()
 
 
-class _InternalCanvas(_NumberedCanvas):
-    """Stamps every page of a file that shows ESDS margin."""
+def _canvas(is_internal: bool, with_samples: bool) -> type[_NumberedCanvas]:
+    """Stamps every page of a file that shows ESDS margin or made-up prices."""
 
-    internal = True
+    class Stamped(_NumberedCanvas):
+        internal = is_internal
+        has_samples = with_samples
+
+    return Stamped
 
 
 def _wrap(text: str, width: float, size: float) -> list[str]:
@@ -350,6 +364,8 @@ def _comparison_page(
         rate_cell = [_p("Enterprise Quote" if rate is None else f"${rate:,.2f}")]
         if rate is not None:
             rate_cell.append(_p(TIER_LABELS.get(m.pricing.commitment_tier or "", "Term on request"), SMALL))
+        if m.pricing.is_sample:
+            rate_cell.append(_p("SAMPLE PRICE", SAMPLE))
         fabric = m.pricing.interconnect
         rows.append(
             [
@@ -437,16 +453,27 @@ def _cost_page(
     ]
     bars: list[tuple[str, float, bool]] = []
     unpriced = 0
+    has_samples = any(m.pricing.is_sample for m in matches)
     for m in matches:
         total = m.tco.total_rental_usd
         name = f"Rent: {labels.full(m)}"
         rate = m.pricing.usd_per_gpu_hour
         basis = "On request"
         if rate is not None:
-            basis = f"${rate:,.2f}/GPU-hour, {TIER_LABELS.get(m.pricing.commitment_tier or '', 'term on request').lower()}"
+            tier = TIER_LABELS.get(m.pricing.commitment_tier or "", "Term on request")
+            basis = f"${rate:,.2f}/GPU-hour, {tier if tier.startswith('ESDS') else tier.lower()}"
             if m.pricing.price_source == "esds_client_rate":
                 basis += ", ESDS client rate"
-        rows.append([_p(name), _p(basis), _p(_usd(total), CELL_RIGHT), _p(_inr_cr(total, fx), CELL_RIGHT)])
+        basis_cell = [_p(basis)]
+        # A rate-card price was set in rupees, so it converts back at the rate it came from
+        row_fx = fx
+        if m.pricing.price_source == "esds_rate_card":
+            row_fx = get_fx_rate()
+            basis_cell.append(_p(f"₹{m.pricing.inr_per_gpu_hour:,.2f} on the rate card", SMALL))
+        if m.pricing.is_sample:
+            basis_cell.append(_p("SAMPLE PRICE", SAMPLE))
+            name = f"SAMPLE {name}"
+        rows.append([_p(name), basis_cell, _p(_usd(total), CELL_RIGHT), _p(_inr_cr(total, row_fx), CELL_RIGHT)])
         if total is None:
             unpriced += 1
         else:
@@ -491,6 +518,10 @@ def _cost_page(
         f"₹{fx:g} per USD. This is a planning assumption, not a forward rate.",
         "Published prices are market list prices with outliers removed. They are not binding quotes.",
     ]
+    if any(m.pricing.price_source == "esds_rate_card" for m in matches):
+        assumptions.append(f"ESDS prices are set in rupees, before GST, and converted at ₹{get_fx_rate():g} per USD.")
+    if has_samples:
+        flow.append(_p(SAMPLE_NOTICE, SAMPLE))
     flow += [Spacer(1, 8), _p("Assumptions", H2)] + [_p(f"• {a}", BODY) for a in assumptions]
     return flow
 
@@ -588,5 +619,5 @@ def generate_proposal_pdf(req: ProposalPDFRequest) -> bytes:
         author="ESDS Software Solution",
         subject="AI infrastructure proposal",
         creator="SWARAJ DISHA",
-    ).build(flow, canvasmaker=_InternalCanvas if internal else _NumberedCanvas)
+    ).build(flow, canvasmaker=_canvas(internal, any(m.pricing.is_sample for m in matches)))
     return buf.getvalue()

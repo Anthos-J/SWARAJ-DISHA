@@ -72,8 +72,9 @@ $env:VITE_API_URL = "http://127.0.0.1:8010"; npm.cmd run dev -- --port 5173 --ho
 29. **Partner scope:** partners act only for the `provider_id` an Ops Admin linked to them. Take it from the signed-in user, never from the request.
 30. **Client files:** clients get only stored copies from `/api/client-documents`, always without margin or partner names.
 31. **Supplier links** expire, can be withdrawn, and are checked on every request. Never extend an old token; renewing makes a new one.
+32. **ESDS rate card:** prices come only from `rate_card.load_active()`: the newest upload, or the made-up samples. Every surface and file that shows a price with `is_sample` must say SAMPLE; files shared with a client leave samples out (`hide_sample_prices`). The card covers ESDS sites in India and exact GPU matches only, and never changes fit scores, ranking, market medians or the pricing model. It is not a partner wholesale rate. A card marked REAL may not contain any sample row.
 
-## 4. Module Boundaries (Phase 1 + Phase 2A–2E + Phase 3A)
+## 4. Module Boundaries (Phase 1 + Phase 2A–2E + Phase 3A + Rate card)
 - `backend/auth.py`: sign-in settings, OpenID Connect, server-side sessions and `Principal`. `backend/access.py`: role policy for every route. `backend/audit.py`: audit log. Routes: `auth_routes.py`, `client_routes.py`.
 - `frontend/src/state/AuthContext.jsx`: `RequireSignIn` and `useAuth`. `HomePage.jsx` opens the atlas for staff and a small portal for partners and clients, who must never download the atlas code.
 - `backend/config.py`: loads `.env` and provides `get_fx_rate()`. `backend/db.py` imports it first; keep it that way.
@@ -84,6 +85,7 @@ $env:VITE_API_URL = "http://127.0.0.1:8010"; npm.cmd run dev -- --port 5173 --ho
 - `backend/rfp_parser.py`: `pypdf` extraction + optional Gemini/Groq LLM extraction + guaranteed deterministic regex/keyword fallback.
 - `backend/exporter.py`: `openpyxl` styled Commercial BoQ generator (`3` client-safe sheets by default; optional `4th` internal tab `ESDS Brokerage Margin` with live Excel formulas when `brokerage_scenario` is supplied).
 - `backend/sovereignty.py`: six-pillar scorecard (`build_scorecard`), reading sites through `load_merged_facilities`. Overall cannot be Pass unless residency is Pass, nor when operations is a Gap.
+- `backend/rate_card.py`: the active ESDS card (table `rate_cards`), terms of 1, 3 and 5 years, samples in `reference/sample_rate_card.json`. `backend/rate_card_excel.py`: the Excel template and its checked upload. `engine.estimate_from_rate_card` prices a need. Routes: `rate_card_routes.py`. Screens: `RateCard.jsx`, `RateCardUpload.jsx`, `SampleTag.jsx`.
 - `backend/reference/`: `regulations.json`, `operator_jurisdictions.json`, `compliance_tags.json`. Every new matchable tag needs a dictionary entry.
 - `backend/freshness.py`: age report and source link checker. Results are logged in `freshness_audit_logs`.
 - `frontend/src/utils/geo.js`: hubs, distance, latency estimate and all map circle geometry, tested by `geo.test.js`.
@@ -91,7 +93,7 @@ $env:VITE_API_URL = "http://127.0.0.1:8010"; npm.cmd run dev -- --port 5173 --ho
 - `backend/routers/`: `ops_routes.py` (`GET /api/ops/freshness`, `POST /api/ops/freshness/probe`), `sovereignty_routes.py` (`POST /api/sovereignty/scorecard`), `map_routes.py`, `match_routes.py` (incl. `POST /api/compare/evaluate`), `deal_routes.py` (`/api/brokerage/defaults`, `/api/rfq/{id}/close`, `/api/pricing/evaluate-quote`, `/api/pricing/model-stats`, `/api/brokerage/simulate`, `/api/rfq/*`, `/api/benchmarks`, `/api/export/boq`, `/api/export/proposal-pdf`), `partner_routes.py` (`/api/partners/submissions`, `/api/partners/overlays`, approve/reject/delete with `400`/`409`/`422` guards & complete upsert on repeat claims), `analytics_routes.py`.
 - `frontend/src/`: React 18 + Vite + Tailwind CSS v3 + MapLibre GL JS (**CARTO Positron Light** default + **CARTO Dark Matter** toggle, uniform normal-sized solid pins with ESDS sole green) + Recharts + Lucide icons. Default **Crisp Light** (`#F8FAFC`/`#FFFFFF`/`#E2E8F0`/`#0F172A`) + 1-click **Dark** Onyx & Champagne (`#0C0B0A`/`#161412`/`#D6B472`).
 - **Sign-in honesty:** `AUTH_MODE=demo` has no sign-in and shows the `Internal Demo Mode (ESDS Ops Review)` label; `AUTH_MODE=oidc` uses a real provider and never shows it. No fake login screens and no password fields. `tests/fake_idp.py` is for tests only; never import it from `backend/`.
-- `tests/`: `test_data_guardrails.py`, `test_engine.py`, `test_api.py`, `test_phase2.py`, `test_stage0.py`, `test_phase2c.py`, `test_phase2d.py`, `test_phase2e.py`, `test_phase3a.py`. `conftest.py` gives every test its own temporary state DB.
+- `tests/`: `test_data_guardrails.py`, `test_engine.py`, `test_api.py`, `test_phase2.py`, `test_stage0.py`, `test_phase2c.py`, `test_phase2d.py`, `test_phase2e.py`, `test_phase3a.py`, `test_rate_card.py`. `conftest.py` gives every test its own temporary state DB.
 - `scripts/demo_reset.py`, `DEMO_SCRIPT.md`: demo reset and click path. `.github/workflows/ci.yml`: backend tests, frontend tests and build.
 - **Active Local Ports:** Backend runs on `http://127.0.0.1:8010` (fallback because Docker Desktop occupies `8000`). Frontend runs on `http://127.0.0.1:5173` with `VITE_API_URL=http://127.0.0.1:8010`.
 

@@ -27,6 +27,7 @@
 
 ## Do not say
 
+- That the ESDS prices are real. They are made up and marked SAMPLE until ESDS uploads its own rate card.
 - That latency is measured, or that a compliance tag is a certificate.
 - That the regulatory wording is approved. It shows "Awaiting ESDS approval" until a named person at ESDS approves it.
 - That the INR figures are a forward rate. They use a planning assumption, printed on every export.

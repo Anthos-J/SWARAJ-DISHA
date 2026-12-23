@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   Database,
   Globe2,
+  IndianRupee,
   LogOut,
   Moon,
   Scale,
@@ -17,6 +18,7 @@ import { useAuth } from '../state/AuthContext';
 const NAV_ITEMS = [
   { id: 'map', label: 'War Room', icon: Globe2 },
   { id: 'compare', label: 'TCO & Deal Room', icon: Scale },
+  { id: 'rates', label: 'Rate Card', icon: IndianRupee },
   { id: 'directory', label: 'Pricing Directory', icon: Database },
   { id: 'radar', label: 'Demand Radar', icon: Activity },
   { id: 'partners', label: 'Partner Ops', icon: BadgeCheck },
@@ -73,6 +75,7 @@ export default function TopNavBar() {
                 key={id}
                 onClick={() => setActiveView(id)}
                 aria-label={label}
+                title={label}
                 aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-[11px] font-medium transition-all ${
                   active
@@ -81,7 +84,7 @@ export default function TopNavBar() {
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">{label}</span>
+                <span className="hidden xl:inline">{label}</span>
                 {id === 'compare' && shortlistIds.length > 0 && (
                   <span className="ml-0.5 rounded bg-champagne/20 px-1 py-0.2 font-mono text-[10px] font-semibold text-champagne tabular-nums">
                     {shortlistIds.length}
@@ -103,7 +106,7 @@ export default function TopNavBar() {
 
       {/* Live KPI Pills + CTA */}
       <div className="flex shrink-0 items-center gap-1">
-        <div className={`hidden items-center gap-1 ${activeMatch || !isDemo ? 'min-[1400px]:flex' : 'xl:flex'}`}>
+        <div className={`hidden items-center gap-1 ${activeMatch || !isDemo ? 'min-[1700px]:flex' : 'min-[1400px]:flex'}`}>
           <KpiPill label="Sites" value={kpis?.matchable_sites ?? '—'} />
           <KpiPill label="ESDS" value={kpis?.esds_native_sites ?? '—'} accent="emerald" />
           <KpiPill
@@ -124,7 +127,7 @@ export default function TopNavBar() {
               setActiveView('map');
               setMatchRailOpen(true);
             }}
-            className="hidden lg:flex items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
+            className="hidden xl:flex items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
             {activeMatch.sizing.gpu_count}× {activeMatch.sizing.selected_gpu}

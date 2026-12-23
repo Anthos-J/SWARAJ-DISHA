@@ -64,18 +64,28 @@ def share_document(req: ClientDocumentShare, user: Principal = Depends(current_u
         raise HTTPException(status_code=400, detail="Choose a client who has signed in.")
 
     try:
-        # Whatever the caller sent, a client never gets the margin or partner names
+        # Whatever the caller sent, a client never gets the margin, partner names or sample prices
         if req.proposal is not None:
             content = generate_proposal_pdf(
                 req.proposal.model_copy(
-                    update={"include_internal_margin": False, "reveal_partner_names": False}
+                    update={
+                        "include_internal_margin": False,
+                        "reveal_partner_names": False,
+                        "hide_sample_prices": True,
+                    }
                 )
             )
             media_type, filename = "application/pdf", "ESDS_AI_Factory_Proposal.pdf"
         else:
             assert req.boq is not None  # ClientDocumentShare requires exactly one
             content = generate_boq_workbook(
-                req.boq.model_copy(update={"include_internal_sheet": False, "reveal_partner_names": False})
+                req.boq.model_copy(
+                    update={
+                        "include_internal_sheet": False,
+                        "reveal_partner_names": False,
+                        "hide_sample_prices": True,
+                    }
+                )
             )
             media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             filename = "ESDS_AI_Factory_BoQ.xlsx"

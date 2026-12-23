@@ -22,6 +22,7 @@ from backend.routers import (
     match_routes,
     ops_routes,
     partner_routes,
+    rate_card_routes,
     sovereignty_routes,
 )
 
@@ -77,6 +78,7 @@ app.include_router(match_routes.router)
 app.include_router(match_routes.compare_router)
 app.include_router(sovereignty_routes.router)
 app.include_router(deal_routes.router)
+app.include_router(rate_card_routes.router)
 app.include_router(partner_routes.router)
 app.include_router(ops_routes.router)
 app.include_router(analytics_routes.router)

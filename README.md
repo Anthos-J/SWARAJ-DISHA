@@ -83,6 +83,17 @@ It asks you to type `RESET`, saves a backup in `backend/backups/`, and works onl
 
 This does not make the app ready for the internet. TLS, rate limits, PostgreSQL and a security test come in Phase 3B.
 
+## ESDS rate card
+
+The **Rate Card** page shows ESDS prices for 1, 3 and 5 years. It starts with made-up prices, marked SAMPLE on screen and in every file. To use real prices:
+
+1. Select **Download as Excel**.
+2. Fill in the GPU and service prices in rupees, before GST. Leave a price empty for "Enterprise Quote". Delete rows ESDS does not sell.
+3. On the first sheet, change Status to `REAL`.
+4. An Ops Admin selects **Upload filled-in Excel**. The app lists anything to fix, then asks before it replaces the prices.
+
+To undo, upload the earlier Excel file again. A demo reset brings the samples back.
+
 ## Docker Compose
 
 ```bash
@@ -90,12 +101,13 @@ docker compose up
 ```
 Mounts `data/` strictly read-only (`:ro`), with the API on `127.0.0.1:8000` and the UI on `127.0.0.1:5173`. Only this computer can reach them. The first start downloads packages and takes a few minutes.
 
-## 5 Application Views
+## 6 Application Views
 1. **Global Compute War Room:** Vector map of 165 matchable sites (+ toggleable intel layers), overlapping-pin multi-selector across the 8 stacked metro hubs, `< Prev` / `Next >` keyboard nav, estimated latency rings from 7 hubs, and slide-over Facility Dossier Drawer (Power Reality Bar, Epoch 2018–2030 ramp chart, clean vs flagged pricing, provenance).
 2. **Client Requirement Portal & Match Mode:** Structured form + RFP PDF upload + 3 one-click demo presets (*Indian BFSI Sovereign Bank*, *Global Hybrid 70B Train + India Infer*, *Private 128-GPU GB200 Build-to-Own*), compiled BoM, 5-dimension Fit Scores, ESDS Native elevation, and dashed Champagne split-architecture arcs.
 3. **Comparison Matrix, 3-Year TCO Simulator & Blind RFQ Deal Room:** Side-by-side 2–5 pin matrix, interactive sliders, Rent vs. Turnkey Build chart, Cost-of-Delay alert, `.xlsx` BoQ and proposal PDF exports, sovereignty scorecard, anonymized Blind RFQ dispatch with standalone `/vendor-quote/:token` submission portal, and Proof-of-Goodput pilot benchmark tracker.
 4. **Global Pricing Directory:** All 201 providers, including a 1-click **`Unmapped Priced Clouds (91)`** filter exposing AmCompute providers without fake map pins.
 5. **ESDS Executive Demand Radar:** Live aggregation of client demand vs. tracked supply by GPU SKU and region, pipeline value in USD & INR (₹ Cr), and strategic ESDS CapEx expansion guidance.
+6. **ESDS Rate Card:** ESDS prices for 1, 3 and 5 years, a price for a client's need, and other companies' public prices beside it.
 
 ## Data Attribution
 Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · ESDS. See the in-app **Sources & Provenance** modal for full citations and links.

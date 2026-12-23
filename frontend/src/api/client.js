@@ -203,6 +203,17 @@ export const api = {
     request(`/api/partners/overlays/${encodeURIComponent(overlayId)}`, {
       method: 'DELETE',
     }),
+  getRateCard: () => request('/api/rate-card'),
+  estimateFromRateCard: (payload) =>
+    request('/api/rate-card/estimate', { method: 'POST', body: JSON.stringify(payload) }),
+  downloadRateCard: (isSample) =>
+    download('/api/rate-card/template', null, isSample ? 'ESDS_Rate_Card_SAMPLE.xlsx' : 'ESDS_Rate_Card.xlsx'),
+  uploadRateCard: (file, confirm) => {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('confirm', String(confirm));
+    return request('/api/rate-card/upload', { method: 'POST', body });
+  },
   exportBOQ: (payload) =>
     download(
       '/api/export/boq',

@@ -4,8 +4,8 @@
 **Organization:** ESDS Software Solution (ESDS)\
 **Repository:** `Anthos-J/SWARAJ-DISHA` (`main`)\
 **Last audited:** 2026-12-23, against commit `736d961`\
-**Current status:** Phases 1, 2A and 2B are **built**. Stage 0 repairs, Phase 2C and Phase 2D are **done**. Phase 2E is built, with one check and two ESDS decisions open (2026-12-23).\
-**Next step:** Finish the 2E sign-off (section 9) → demo → Phase 3.
+**Current status:** Phases 1 to 2E, 3A and the ESDS rate card are **built** (2026-12-24). Open: two ESDS decisions, a demo rehearsal, ESDS's login provider and ESDS's real prices.\
+**Next step:** 3D → 3E → 3C → 3B, each built with sample data first, so the whole product can be shown to ESDS.
 
 **How to use this file:** work top to bottom. Every task has an ID, the files it touches, and a "Done when" test. Do not start a stage until the previous stage's exit gate passes. Tick the box when the task is merged.
 
@@ -43,7 +43,9 @@ There is no login today, so these limits are only enforced by what each response
 | **Phase 2C** | Sovereignty scorecard, executive proposal PDF | ✅ Done 2026-12-23 |
 | **Phase 2D** | Latency rings, freshness watcher | ✅ Done 2026-12-23 |
 | **Phase 2E** | Hardening, branding, docs, demo script | 🟡 Built 2026-12-23; sign-off open |
-| **Phase 3** | Identity, deployment, pipelines, billing, telemetry | 🔮 Post-demo |
+| **Phase 3A** | Sign-in, roles, audit log, two-person approval | 🟡 Built 2026-12-23; needs ESDS's login provider |
+| **Rate card** | ESDS prices for 1, 3 and 5 years, Excel upload | 🟡 Built 2026-12-24 with sample prices |
+| **Phase 3D, 3E, 3C, 3B** | Sales and billing, GPU health, market data, production platform | 🔮 Next, in this order |
 
 ### Audit baseline (2026-12-23, before Stage 0)
 
@@ -438,7 +440,7 @@ Choices made while building:
 Still open:
 
 - [x] **Docker Compose from clean (2E.7).** Passed on 2026-12-23 on the second try: both services healthy, UI and API answer, `data/` is read-only, and 23 tests pass in the container. The first try failed because drive C: was full, which also damaged the downloaded Node image.
-- [ ] **GitHub Actions (2E.7).** The workflow is written, but it cannot run until the branch is pushed.
+- [x] **GitHub Actions (2E.7).** Passed on `main` on 2026-12-24.
 - [ ] **D5 and D6** need an answer from ESDS.
 - [ ] **A person rehearses `DEMO_SCRIPT.md`** aloud, with a timer.
 
@@ -456,7 +458,7 @@ Choices made while building:
 
 ## 10. Phase 3 — Production exchange & live AIOps
 
-Starts only after the demo and a go decision. **3A and 3B come first:** nothing else is safe to expose without them.
+**Changed 2026-12-24:** the remaining phases are built before the pitch to ESDS, with sample data that is clearly marked and easy to replace. The order is 3D → 3E → 3C → 3B. The app stays off the internet until 3B is done.
 
 | Stage | Scope | Done when |
 | :--- | :--- | :--- |
@@ -487,13 +489,23 @@ Starts only after the demo and a go decision. **3A and 3B come first:** nothing 
 
 Choices made: roles come only from the identity provider, and changes apply at the next sign-in. SAML is not built; OpenID Connect covers the same need. The app and the API must share a site. Rate limits, TLS and PostgreSQL stay in 3B, so do not expose the app yet.
 
+### Rate card tasks
+
+- [x] **RC.1 Card and samples.** GPU and service prices in rupees for 1, 3 and 5 years. Made-up samples until ESDS uploads its own.
+- [x] **RC.2 Excel template and upload.** All problems listed at once; nothing changes until an Ops Admin confirms. Earlier cards are kept, and each change is in the audit log.
+- [x] **RC.3 ESDS price in comparison and files.** Marked SAMPLE on screen, in Excel and on every PDF page. Left out of files shared with a client.
+- [x] **RC.4 Rate Card page.** Prices a need and shows other companies' public prices for the same GPU.
+- [ ] **RC.5 Real prices from ESDS.** Also confirm: does the card cover the Sydney site, and are prices before GST?
+
+Choices made: the card covers ESDS sites in India. A contract uses the longest term it fully covers, so 24 months uses the 1-year price; under 12 months shows "Enterprise Quote". The card never changes the fit score or ranking, so ESDS cannot rise in the list through its own price.
+
 ---
 
 ## 11. Order, dependencies and risks
 
 ```text
 0.1 → 0.2 → 0.3 → 0.4 → 0.5 ─┐
-      0.6 – 0.12 (after 0.1) ─┴→ 2C.1 → 2C.2 → 2C.3 → 2C.4 → 2D.1 → 2E → Demo → 3A + 3B → 3C / 3D / 3E
+      0.6 – 0.12 (after 0.1) ─┴→ 2C.1 → 2C.2 → 2C.3 → 2C.4 → 2D.1 → 2E → 3A → Rate card → 3D → 3E → 3C → 3B
                                                           └→ 2D.2 ─┘
 ```
 

@@ -19,6 +19,7 @@ from backend.engine import (
     evaluate_shortlist,
     to_client_view,
 )
+from backend.rate_card import SAMPLE_NOTICE
 from backend.schemas import BOQExportRequest, FacilityMatch, PricingOption
 
 # Onyx & Champagne palette matching the frontend
@@ -50,8 +51,11 @@ OWNERSHIP_LABELS = {
 PRICING_STATUS_LABELS = {
     "verified_clean": "Verified Clean",
     "esds_client_rate": "ESDS Client Rate",
+    "esds_rate_card": "ESDS Rate Card",
     "enterprise_quote": "Enterprise Quote",
 }
+SAMPLE_STATUS = "SAMPLE — not an ESDS price"
+SAMPLE_FONT = Font(name="Calibri", size=11, bold=True, color="991B1B")
 
 
 class InvalidShortlistError(ValueError):
@@ -227,6 +231,10 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
         "Payback Month",
         "Monthly Cost-of-Delay ($)",
     ]
+    # The columns above stop at 36 months, so another term gets its own total
+    has_term_column = req.contract_months not in (12, 24, 36)
+    if has_term_column:
+        s2_headers.append(f"{req.contract_months}-Mo Rental ($)")
     r2 = _write_banner(
         ws2,
         "SWARAJ DISHA — 3-YEAR RENT VS. TURNKEY PRIVATE BUILD TCO",
@@ -239,7 +247,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
         t = m.tco
         vals = [
             f"{labels.provider(m)} — {labels.site(m)}",
-            PRICING_STATUS_LABELS.get(p.pricing_status, "Enterprise Quote"),
+            SAMPLE_STATUS if p.is_sample else PRICING_STATUS_LABELS.get(p.pricing_status, "Enterprise Quote"),
             p.commitment_tier or "RFQ",
             p.usd_per_gpu_hour if p.usd_per_gpu_hour is not None else "Enterprise Quote",
             t.rental_12m_usd if t.rental_12m_usd is not None else "Enterprise Quote",
@@ -251,6 +259,8 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             t.payback_month if t.payback_month is not None else "N/A",
             t.cost_of_delay_monthly_usd,
         ]
+        if has_term_column:
+            vals.append(t.total_rental_usd if t.total_rental_usd is not None else "Enterprise Quote")
         fill = ZEBRA_FILL if i % 2 == 0 else WHITE_FILL
         cur_row = r2 + i
         for c_idx, val in enumerate(vals, start=1):
@@ -260,10 +270,15 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
             cell.border = THIN_BORDER
             if c_idx == 4 and isinstance(val, (int, float)):
                 cell.number_format = "$#,##0.00"
-            elif c_idx in (5, 6, 7, 8, 9, 10, 12) and isinstance(val, (int, float)):
+            elif c_idx in (5, 6, 7, 8, 9, 10, 12, 13) and isinstance(val, (int, float)):
                 cell.number_format = "$#,##0"
 
-    _write_footer(ws2, r2 + len(enriched) + 2, len(s2_headers), fx)
+    end2 = r2 + len(enriched) + 2
+    if any(m.pricing.is_sample for m in enriched):
+        ws2.merge_cells(start_row=end2, start_column=1, end_row=end2, end_column=len(s2_headers))
+        _put(ws2, end2, 1, SAMPLE_NOTICE).font = SAMPLE_FONT
+        end2 += 1
+    _write_footer(ws2, end2, len(s2_headers), fx)
     _auto_fit_columns(ws2)
 
     # ── Sheet 3: Blind RFQ Spec Sheet ──

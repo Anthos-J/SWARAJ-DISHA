@@ -51,6 +51,7 @@ class ClientBriefInput(BaseModel):
     include_consumer: bool = False
     storage_network_uplift_pct: float = Field(default=12.0, ge=0.0, le=100.0)
     managed_aiops_pct: float = Field(default=8.0, ge=0.0, le=100.0)
+    hide_sample_prices: bool = False
 
     @field_validator("requested_gpu")
     @classmethod
@@ -112,9 +113,12 @@ class PricingOption(BaseModel):
     is_from_price: bool = False
     source_url: Optional[str] = None
     checked_date: Optional[str] = None
-    pricing_status: str  # "verified_clean" | "enterprise_quote" | "esds_client_rate"
-    # "atlas_clean" | "partner_verified_live" | "partner_rate_withheld" | "esds_client_rate"
+    # "verified_clean" | "enterprise_quote" | "esds_client_rate" | "esds_rate_card"
+    pricing_status: str
+    # "atlas_clean" | "partner_verified_live" | "partner_rate_withheld" | "esds_client_rate" | "esds_rate_card"
     price_source: str = "atlas_clean"
+    is_sample: bool = False  # a made-up ESDS price; every surface must say so
+    inr_per_gpu_hour: Optional[float] = None  # rate-card prices are set in rupees
 
 
 class FacilityTCO(BaseModel):
@@ -421,6 +425,8 @@ class ShortlistEvaluationRequest(BaseModel):
     include_depin: bool = False
     include_consumer: bool = False
     brokerage_scenario: Optional[BrokerageSimulationRequest] = None
+    # Files shared with a client leave out made-up prices, so the site shows "Enterprise Quote"
+    hide_sample_prices: bool = False
 
     def to_brief(self) -> ClientBriefInput:
         """Build the brief the engine scores, so every surface uses the same inputs."""
@@ -443,7 +449,67 @@ class ShortlistEvaluationRequest(BaseModel):
             include_consumer=self.include_consumer,
             storage_network_uplift_pct=self.storage_network_uplift_pct,
             managed_aiops_pct=self.managed_aiops_pct,
+            hide_sample_prices=self.hide_sample_prices,
         )
+
+
+class RateCardServiceLine(BaseModel):
+    name: ShortText
+    quantity: float = Field(gt=0, le=1_000_000)
+
+
+class RateCardEstimateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    gpu_label: str = Field(min_length=1, max_length=60)
+    gpu_count: int = Field(ge=1, le=131072)
+    term_years: Literal[1, 3, 5] = 3
+    services: list[RateCardServiceLine] = Field(default_factory=list, max_length=50)
+    india_only: bool = False
+
+
+class RateCardCostLine(BaseModel):
+    label: str
+    detail: str
+    total_inr: float
+
+
+class MarketPrice(BaseModel):
+    """One company's lowest public price for the same GPU."""
+
+    provider_name: str
+    country: str
+    commitment_tier: str
+    usd_per_gpu_hour: float
+    inr_per_gpu_hour: float
+    vs_esds_pct: Optional[float] = None  # above 0 means dearer than ESDS
+
+
+class RateCardEstimate(BaseModel):
+    gpu_label: str
+    gpu_count: int
+    term_years: int
+    is_sample: bool
+    fx_usd_to_inr: float
+    esds_inr_per_gpu_hour: Optional[float] = None  # None means "Enterprise Quote"
+    esds_usd_per_gpu_hour: Optional[float] = None
+    lines: list[RateCardCostLine] = Field(default_factory=list)
+    total_inr: Optional[float] = None
+    total_usd: Optional[float] = None
+    market: list[MarketPrice] = Field(default_factory=list)
+    market_companies: int = 0
+    market_median_usd: Optional[float] = None
+
+
+class RateCardUploadResult(BaseModel):
+    """`applied` is false for a check, and whenever there are problems to fix."""
+
+    applied: bool
+    problems: list[str] = Field(default_factory=list)
+    name: Optional[str] = None
+    is_sample: Optional[bool] = None
+    gpu_count: int = 0
+    service_count: int = 0
 
 
 class BrokerageVendorItem(BaseModel):

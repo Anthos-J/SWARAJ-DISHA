@@ -296,7 +296,8 @@ def test_client_pdf_is_three_safe_pages(test_client: TestClient, preset: str, wi
 
 def test_pdf_totals_match_excel_and_screen(test_client: TestClient) -> None:
     result = match(test_client)
-    payload = shortlist_payload(result, ["ESDS_002", "IND_001"])
+    # The rate card covers ESDS sites in India, so Sydney is the site without a price
+    payload = shortlist_payload(result, ["ESDS_001", "IND_001"])
     _, pages, _ = proposal(test_client, payload)
     row = next(
         r["match"]

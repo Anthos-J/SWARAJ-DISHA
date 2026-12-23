@@ -1,0 +1,138 @@
+{
+  "_note": "Made-up prices for the demo. Not ESDS prices and not taken from market data. Used only until a rate card is uploaded.",
+  "name": "Sample rate card",
+  "is_sample": true,
+  "gpus": [
+    {
+      "gpu_label": "GB300",
+      "inr_1yr": 820,
+      "inr_3yr": 640,
+      "inr_5yr": 560
+    },
+    {
+      "gpu_label": "B300",
+      "inr_1yr": 620,
+      "inr_3yr": 480,
+      "inr_5yr": 420
+    },
+    {
+      "gpu_label": "GB200",
+      "inr_1yr": 700,
+      "inr_3yr": 540,
+      "inr_5yr": 470
+    },
+    {
+      "gpu_label": "B200",
+      "inr_1yr": 470,
+      "inr_3yr": 360,
+      "inr_5yr": 310
+    },
+    {
+      "gpu_label": "H200",
+      "inr_1yr": 300,
+      "inr_3yr": 230,
+      "inr_5yr": 200
+    },
+    {
+      "gpu_label": "H100 SXM",
+      "inr_1yr": 240,
+      "inr_3yr": 185,
+      "inr_5yr": 160
+    },
+    {
+      "gpu_label": "MI300X",
+      "inr_1yr": 260,
+      "inr_3yr": 200,
+      "inr_5yr": 175
+    },
+    {
+      "gpu_label": "L40S",
+      "inr_1yr": 110,
+      "inr_3yr": 85,
+      "inr_5yr": 75
+    }
+  ],
+  "services": [
+    {
+      "category": "Security",
+      "name": "Managed security monitoring, 24×7",
+      "unit": "server",
+      "billing": "monthly",
+      "inr_1yr": 9000,
+      "inr_3yr": 8000,
+      "inr_5yr": 7200
+    },
+    {
+      "category": "Security",
+      "name": "Firewall management",
+      "unit": "firewall",
+      "billing": "monthly",
+      "inr_1yr": 25000,
+      "inr_3yr": 22000,
+      "inr_5yr": 20000
+    },
+    {
+      "category": "Storage",
+      "name": "Fast block storage (SSD)",
+      "unit": "TB",
+      "billing": "monthly",
+      "inr_1yr": 9000,
+      "inr_3yr": 8000,
+      "inr_5yr": 7000
+    },
+    {
+      "category": "Storage",
+      "name": "Object storage",
+      "unit": "TB",
+      "billing": "monthly",
+      "inr_1yr": 2500,
+      "inr_3yr": 2200,
+      "inr_5yr": 2000
+    },
+    {
+      "category": "Storage",
+      "name": "Managed backup",
+      "unit": "TB",
+      "billing": "monthly",
+      "inr_1yr": 3500,
+      "inr_3yr": 3100,
+      "inr_5yr": 2800
+    },
+    {
+      "category": "Operations",
+      "name": "GPU cluster operations",
+      "unit": "GPU",
+      "billing": "monthly",
+      "inr_1yr": 12000,
+      "inr_3yr": 10500,
+      "inr_5yr": 9500
+    },
+    {
+      "category": "Operations",
+      "name": "Disaster recovery",
+      "unit": "protected server",
+      "billing": "monthly",
+      "inr_1yr": 15000,
+      "inr_3yr": 13500,
+      "inr_5yr": 12000
+    },
+    {
+      "category": "Network",
+      "name": "Dedicated internet, 1 Gbps",
+      "unit": "link",
+      "billing": "monthly",
+      "inr_1yr": 85000,
+      "inr_3yr": 78000,
+      "inr_5yr": 72000
+    },
+    {
+      "category": "Setup",
+      "name": "Migration and setup",
+      "unit": "project",
+      "billing": "one_time",
+      "inr_1yr": 1500000,
+      "inr_3yr": 1200000,
+      "inr_5yr": 1000000
+    }
+  ]
+}
