@@ -1,0 +1,11 @@
+{
+  "_note": "Who issues quotes and draft invoices. ESDS finance must replace or confirm every value before real use.",
+  "legal_name": "ESDS Software Solution",
+  "address": "Nashik, Maharashtra, India",
+  "state_code": "27",
+  "gstin": null,
+  "sac": "998315",
+  "gst_rate_pct": 18,
+  "payment_days": 30,
+  "approved_by_finance": null
+}

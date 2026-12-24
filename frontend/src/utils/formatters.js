@@ -248,7 +248,16 @@ export function formatInr(val, compact = false) {
   const num = Number(val);
   if (compact && num >= 9_995_000) return `₹${(num / 10_000_000).toFixed(2)} Cr`;
   if (compact && num >= 100_000) return `₹${(num / 100_000).toFixed(2)} lakh`;
-  return INR.format(num);
+  // Paise show as two digits, or not at all
+  const text = INR.format(num);
+  return /\.\d$/.test(text) ? `${text}0` : text;
+}
+
+// Sales amounts arrive as whole paise or cents
+export function formatMoney(minor, currency) {
+  if (minor === null || minor === undefined) return '—';
+  if (currency === 'INR') return formatInr(minor / 100);
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(minor / 100);
 }
 
 export function formatInrCr(val) {

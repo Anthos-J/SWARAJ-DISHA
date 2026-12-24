@@ -16,7 +16,7 @@ const INPUT = 'h-9 w-full rounded-lg border border-hairline bg-obsidian px-2.5 f
 const PANEL = 'rounded-xl border border-hairline bg-panel';
 
 export default function RateCard() {
-  const { activeMatch, showToast } = useAtlas();
+  const { activeMatch, showToast, setActiveView, setQuoteSeed } = useAtlas();
   const { isOps } = useAuth();
   const [card, setCard] = useState(null);
   const [error, setError] = useState(null);
@@ -69,6 +69,19 @@ export default function RateCard() {
     );
   }
 
+  const makeQuote = () => {
+    setQuoteSeed({
+      title: `${need.gpu_count} × ${need.gpu_label} for ${termLabel(need.term_years)}`,
+      client_name: activeMatch?.client_name,
+      brief_id: activeMatch?.brief_id,
+      term_months: need.term_years * 12,
+      lines: [
+        { item: need.gpu_label, quantity: need.gpu_count },
+        ...need.services.map((s) => ({ item: s.name, quantity: s.quantity })),
+      ],
+    });
+    setActiveView('sales');
+  };
   const download = () => api.downloadRateCard(card.is_sample).catch((err) => showToast(err.message, 'warn'));
   const replaced = (res) => {
     showToast(`The rate card is now "${res.name}".`, 'success');
@@ -172,7 +185,12 @@ export default function RateCard() {
             </label>
           </div>
           {need ? (
-            <Estimate need={need} />
+            <>
+              <button type="button" onClick={makeQuote} className="w-full rounded-lg bg-ctaBg px-3 py-2 text-xs font-semibold text-ctaFg hover:bg-ctaHover">
+                Make a quote from this
+              </button>
+              <Estimate need={need} />
+            </>
           ) : (
             <p className="text-xs text-muted">
               {card.is_expired ? 'Prices return when a new rate card is uploaded.' : 'Enter a whole number of GPUs, 1 or more.'}

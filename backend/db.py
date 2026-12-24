@@ -299,6 +299,56 @@ def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
                 uploaded_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS sales_quotes (
+                quote_id TEXT PRIMARY KEY,
+                number TEXT NOT NULL UNIQUE,
+                status TEXT NOT NULL CHECK (status IN ('draft', 'approved', 'accepted', 'declined')),
+                content_json TEXT NOT NULL,
+                edited_by_id TEXT NOT NULL,
+                edited_by TEXT NOT NULL,
+                approved_by TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS sales_contracts (
+                contract_id TEXT PRIMARY KEY,
+                number TEXT NOT NULL UNIQUE,
+                quote_id TEXT NOT NULL UNIQUE REFERENCES sales_quotes(quote_id),
+                status TEXT NOT NULL CHECK (status IN ('awaiting_signature', 'active', 'cancelled')),
+                content_json TEXT NOT NULL,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                signer_name TEXT,
+                signed_on TEXT,
+                signature_reference TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS sales_invoices (
+                invoice_id TEXT PRIMARY KEY,
+                number TEXT NOT NULL UNIQUE,
+                contract_id TEXT NOT NULL REFERENCES sales_contracts(contract_id),
+                period_no INTEGER NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('draft', 'approved', 'paid', 'void')),
+                content_json TEXT NOT NULL,
+                period_start TEXT NOT NULL,
+                period_end TEXT NOT NULL,
+                due_date TEXT NOT NULL,
+                approved_by TEXT,
+                paid_on TEXT,
+                payment_reference TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_invoice_period
+                ON sales_invoices(contract_id, period_no) WHERE status != 'void';
+            CREATE TABLE IF NOT EXISTS sales_outbox (
+                outbox_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                system TEXT NOT NULL,
+                event TEXT NOT NULL,
+                target_id TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS audit_log (
                 audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 at TEXT NOT NULL,

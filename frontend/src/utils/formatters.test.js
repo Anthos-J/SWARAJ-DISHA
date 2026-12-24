@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatInr } from './formatters';
+import { formatInr, formatMoney } from './formatters';
+
+describe('formatMoney', () => {
+  it('shows paise and cents', () => {
+    expect(formatMoney(3801907200, 'INR')).toBe('₹3,80,19,072');
+    expect(formatMoney(1050, 'INR')).toBe('₹10.50');
+    expect(formatMoney(26383059, 'USD')).toBe('$263,830.59');
+    expect(formatMoney(null, 'INR')).toBe('—');
+  });
+});
 
 describe('formatInr', () => {
   it('groups rupees the Indian way', () => {

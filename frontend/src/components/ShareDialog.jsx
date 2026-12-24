@@ -8,11 +8,16 @@ import LoadError from './LoadError';
 const field = 'w-full rounded-lg border border-hairline bg-obsidian px-3 py-2 text-xs text-ivory';
 
 // Shares a fixed, client-safe copy. The server builds the file and leaves out margin and partner names.
-export default function ShareDialog({ proposal, boq, onClose, showToast }) {
+// Pass `quote` to share that quote, or `proposal` and `boq` to let the person choose.
+export default function ShareDialog({ proposal, boq, quote, onClose, showToast }) {
   const [clients, setClients] = useState(null);
   const [documents, setDocuments] = useState([]);
   const [error, setError] = useState(null);
-  const [form, setForm] = useState({ user_id: '', kind: 'proposal', title: 'AI factory proposal' });
+  const [form, setForm] = useState({
+    user_id: '',
+    kind: 'proposal',
+    title: quote ? `Quote ${quote.number}` : 'AI factory proposal',
+  });
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
@@ -47,7 +52,7 @@ export default function ShareDialog({ proposal, boq, onClose, showToast }) {
         api.shareClientDocument({
           user_id: form.user_id,
           title: form.title.trim(),
-          ...(form.kind === 'proposal' ? { proposal } : { boq }),
+          ...(quote ? { quote_id: quote.quote_id } : form.kind === 'proposal' ? { proposal } : { boq }),
         }),
       `Shared with ${client.name}`
     );
@@ -90,7 +95,7 @@ export default function ShareDialog({ proposal, boq, onClose, showToast }) {
                 ))}
               </select>
             </label>
-            <label className="block space-y-1 text-xs text-muted">
+            {!quote && <label className="block space-y-1 text-xs text-muted">
               <span>File</span>
               <select
                 value={form.kind}
@@ -106,7 +111,7 @@ export default function ShareDialog({ proposal, boq, onClose, showToast }) {
                 <option value="proposal">Executive proposal (PDF)</option>
                 <option value="boq">Commercial BoQ (Excel)</option>
               </select>
-            </label>
+            </label>}
             <label className="block space-y-1 text-xs text-muted">
               <span>Title the client sees</span>
               <input

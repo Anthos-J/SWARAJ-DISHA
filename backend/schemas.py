@@ -538,17 +538,18 @@ class ProposalPDFRequest(ShortlistEvaluationRequest):
 
 
 class ClientDocumentShare(BaseModel):
-    """Share one file with one client. Send either `proposal` (PDF) or `boq` (Excel)."""
+    """Share one file with one client. Send one of `proposal` (PDF), `boq` (Excel) or `quote_id`."""
 
     user_id: IdText
     title: str = Field(..., min_length=1, max_length=160)
     proposal: Optional[ProposalPDFRequest] = None
     boq: Optional[BOQExportRequest] = None
+    quote_id: Optional[IdText] = None
 
     @model_validator(mode="after")
     def exactly_one_file(self) -> "ClientDocumentShare":
-        if (self.proposal is None) == (self.boq is None):
-            raise ValueError("Send either proposal or boq.")
+        if sum(x is not None for x in (self.proposal, self.boq, self.quote_id)) != 1:
+            raise ValueError("Send one of proposal, boq or quote_id.")
         return self
 
 

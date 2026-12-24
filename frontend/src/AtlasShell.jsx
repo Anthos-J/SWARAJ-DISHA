@@ -13,6 +13,7 @@ const WarRoomMap = lazy(() => import('./components/WarRoomMap'));
 const FacilityDossier = lazy(() => import('./components/FacilityDossier'));
 const ComparisonTCO = lazy(() => import('./components/ComparisonTCO'));
 const RateCard = lazy(() => import('./components/RateCard'));
+const SalesBilling = lazy(() => import('./components/SalesBilling'));
 const PricingDirectory = lazy(() => import('./components/PricingDirectory'));
 const DemandRadar = lazy(() => import('./components/DemandRadar'));
 const PartnerAdminQueue = lazy(() => import('./components/PartnerAdminQueue'));
@@ -131,6 +132,11 @@ function AtlasShell() {
         {activeView === 'rates' && (
           <View key="rates" name="The Rate Card">
             <RateCard />
+          </View>
+        )}
+        {activeView === 'sales' && (
+          <View key="sales" name="Sales & Billing">
+            <SalesBilling />
           </View>
         )}
         {activeView === 'directory' && (

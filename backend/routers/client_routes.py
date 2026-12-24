@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
-from backend import audit
+from backend import audit, sales, sales_pdf
 from backend.auth import CLIENT_VIEWER, Principal, current_user
 from backend.db import get_state_conn, new_id, utc_now_iso
 from backend.exporter import InvalidShortlistError, generate_boq_workbook
@@ -53,6 +53,20 @@ def list_recipients() -> dict[str, Any]:
     }
 
 
+def _shareable_quote(quote_id: str) -> tuple[bytes, str]:
+    """A client may see only an approved quote, and never one with made-up prices."""
+    try:
+        with get_state_conn() as conn:
+            quote = sales.get_quote(conn, quote_id)
+    except sales.NotFoundError as exc:
+        raise HTTPException(status_code=404, detail="This quote does not exist.") from exc
+    if quote["status"] not in ("approved", "accepted") or quote["is_expired"]:
+        raise HTTPException(status_code=409, detail="Only an approved quote that is still valid can be shared.")
+    if quote["content"]["is_sample"]:
+        raise HTTPException(status_code=409, detail="This quote has SAMPLE prices, so it cannot go to a client.")
+    return sales_pdf.quote_pdf(quote), f"{quote['number']}.pdf"
+
+
 @router.post("")
 def share_document(req: ClientDocumentShare, user: Principal = Depends(current_user)) -> dict[str, Any]:
     """Build the client-safe file on the server and share that exact copy with one client."""
@@ -76,6 +90,9 @@ def share_document(req: ClientDocumentShare, user: Principal = Depends(current_u
                 )
             )
             media_type, filename = "application/pdf", "ESDS_AI_Factory_Proposal.pdf"
+        elif req.quote_id is not None:
+            content, filename = _shareable_quote(req.quote_id)
+            media_type = "application/pdf"
         else:
             assert req.boq is not None  # ClientDocumentShare requires exactly one
             content = generate_boq_workbook(

@@ -8,7 +8,7 @@ function detailText(detail) {
   if (typeof detail === 'string') return detail;
   if (!Array.isArray(detail)) return JSON.stringify(detail);
   return detail
-    .map((d) => `${(d.loc || []).filter((p) => p !== 'body').join(' › ').replaceAll('_', ' ')}: ${d.msg}`)
+    .map((d) => `${(d.loc || []).filter((p) => p !== 'body').join(' › ').replaceAll('_', ' ')}: ${d.msg.replace('Value error, ', '')}`)
     .join('. ');
 }
 
@@ -203,6 +203,21 @@ export const api = {
     request(`/api/partners/overlays/${encodeURIComponent(overlayId)}`, {
       method: 'DELETE',
     }),
+  getSales: () => request('/api/sales/overview'),
+  previewQuote: (quote) => request('/api/sales/quotes/preview', { method: 'POST', body: JSON.stringify(quote) }),
+  saveQuote: (quote, quoteId) =>
+    request(`/api/sales/quotes${quoteId ? `/${encodeURIComponent(quoteId)}` : ''}`, {
+      method: quoteId ? 'PUT' : 'POST',
+      body: JSON.stringify(quote),
+    }),
+  // kind: quotes, contracts or invoices
+  salesStep: (kind, id, step, payload) =>
+    request(`/api/sales/${kind}/${encodeURIComponent(id)}/${step}`, {
+      method: 'POST',
+      ...(payload ? { body: JSON.stringify(payload) } : {}),
+    }),
+  downloadSalesPdf: (kind, id, number) =>
+    download(`/api/sales/${kind}/${encodeURIComponent(id)}/pdf`, null, `${number}.pdf`),
   getRateCard: () => request('/api/rate-card'),
   estimateFromRateCard: (payload) =>
     request('/api/rate-card/estimate', { method: 'POST', body: JSON.stringify(payload) }),

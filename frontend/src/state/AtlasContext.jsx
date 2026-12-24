@@ -55,6 +55,7 @@ export function AtlasProvider({ children }) {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
 
+  const [quoteSeed, setQuoteSeed] = useState(null); // a need priced on the Rate Card, on its way to a quote
   const [briefModalOpen, setBriefModalOpen] = useState(false);
   const [activeMatch, setActiveMatch] = useState(null); // MatchResponse from /api/briefs/match
   const [matchRailOpen, setMatchRailOpen] = useState(false);
@@ -248,6 +249,8 @@ export function AtlasProvider({ children }) {
     () => ({
       activeView,
       setActiveView,
+      quoteSeed,
+      setQuoteSeed,
       filters,
       setFilters,
       toggleBucket,
@@ -300,6 +303,7 @@ export function AtlasProvider({ children }) {
     }),
     [
       activeView,
+      quoteSeed,
       filters,
       toggleBucket,
       resetFilters,

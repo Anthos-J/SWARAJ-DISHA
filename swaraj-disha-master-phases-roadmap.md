@@ -4,8 +4,8 @@
 **Organization:** ESDS Software Solution (ESDS)\
 **Repository:** `Anthos-J/SWARAJ-DISHA` (`main`)\
 **Last audited:** 2026-12-23, against commit `736d961`\
-**Current status:** Phases 1 to 2E, 3A and the ESDS rate card are **built** (2026-12-24). Open: two ESDS decisions, a demo rehearsal, ESDS's login provider and ESDS's real prices.\
-**Next step:** 3D → 3E → 3C → 3B, each built with sample data first, so the whole product can be shown to ESDS.
+**Current status:** Phases 1 to 2E, 3A, 3D and the ESDS rate card are **built** (2026-12-24), 3D and the rate card with sample data. Open: two ESDS decisions, a demo rehearsal, and ESDS's login provider, real prices, GST details and contract wording.\
+**Next step:** 3E → 3C → 3B, each built with sample data first, so the whole product can be shown to ESDS.
 
 **How to use this file:** work top to bottom. Every task has an ID, the files it touches, and a "Done when" test. Do not start a stage until the previous stage's exit gate passes. Tick the box when the task is merged.
 
@@ -45,7 +45,8 @@ There is no login today, so these limits are only enforced by what each response
 | **Phase 2E** | Hardening, branding, docs, demo script | 🟡 Built 2026-12-23; sign-off open |
 | **Phase 3A** | Sign-in, roles, audit log, two-person approval | 🟡 Built 2026-12-23; needs ESDS's login provider |
 | **Rate card** | ESDS prices for 1, 3 and 5 years, Excel upload | 🟡 Built 2026-12-24 with sample prices |
-| **Phase 3D, 3E, 3C, 3B** | Sales and billing, GPU health, market data, production platform | 🔮 Next, in this order |
+| **Phase 3D** | Sales and billing: quote, contract, draft GST invoices | 🟡 Built 2026-12-24 with sample data |
+| **Phase 3E, 3C, 3B** | GPU health, market data, production platform | 🔮 Next, in this order |
 
 ### Audit baseline (2026-12-23, before Stage 0)
 
@@ -498,6 +499,17 @@ Choices made: roles come only from the identity provider, and changes apply at t
 - [ ] **RC.5 Real prices from ESDS.** Also confirm: does the card cover the Sydney site, and are prices before GST?
 
 Choices made: the card covers ESDS sites in India. A contract uses the longest term it fully covers, so 24 months uses the 1-year price; under 12 months shows "Enterprise Quote". The card never changes the fit score or ranking, so ESDS cannot rise in the list through its own price.
+
+### 3D tasks
+
+- [x] **3D.1 Quotes.** Filled in from a priced need on the Rate Card, or typed by hand. A second person approves; editing or reopening clears the approval.
+- [x] **3D.2 Contracts.** An accepted quote becomes a contract with nothing typed again. It keeps its own copy of the prices and the exchange rate.
+- [x] **3D.3 Draft GST invoices.** One per month. CGST and SGST in Maharashtra, IGST in other states, no GST for clients abroad (USD). Every invoice says "DRAFT. NOT A TAX INVOICE."
+- [x] **3D.4 PDFs and client sharing.** Quote, contract summary and draft invoice. A client can receive only an approved quote without sample prices.
+- [x] **3D.5 Software links, sample only.** The app records what it would send to sales (CRM) and accounts (ERP) software. Nothing is sent.
+- [ ] **3D.6 From ESDS:** legal name, GSTIN and address; finance approval of the GST rules, service code (SAC 998315) and 30-day payment terms; contract wording; CRM and ERP names and access; an e-sign provider.
+
+Choices made: the app records a signature made elsewhere and does not sign anything. Months count from the start date, billed in advance. The real invoice and its number come from ESDS's accounts software, which must also handle e-invoicing, credit notes and tax deducted by the client. The rate card can be removed later without breaking this phase: only `sales.rate_card_price` uses it. No real client details go in before 3B.
 
 ---
 
