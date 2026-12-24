@@ -356,12 +356,18 @@ def test_sharing_a_quote(person: Person) -> None:  # noqa: F811
     assert cleo.get(f"{API}/overview").status_code == 403
 
 
-def test_audit_names_no_client_or_price(test_client: TestClient) -> None:
+def test_audit_names_no_client_or_price(test_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    made = iter(range(100))
+    monkeypatch.setattr(sales, "new_id", lambda prefix: f"{prefix}_480{next(made)}")  # an ID may look like a price
     c = contract(test_client)
     ok(invoice(test_client, c, 1))
     entries = test_client.get("/api/ops/audit").json()["entries"][:5]
     assert [e["action"] for e in entries] == [
         "prepare_invoice", "record_signature", "accept_quote", "approve_quote", "create_quote",
     ]  # fmt: skip
+    # Besides who, when and which record, an entry holds nothing but the contract's ID
+    link = {"contract_id": c["contract_id"]}
+    assert [e["detail"] for e in entries] == [link, {}, link, {}, {}]
+    assert [e["target_id"].split("_")[0] for e in entries] == ["INV", "CON", "QUO", "QUO", "QUO"]
     text = json.dumps(entries)
-    assert not any(x in text for x in ("Sample Client", GSTIN_MH, "480", "PAPER"))
+    assert not any(x in text for x in ("Sample Client", GSTIN_MH, "PAPER"))
