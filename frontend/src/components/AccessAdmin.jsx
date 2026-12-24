@@ -28,6 +28,10 @@ const ACTION_LABELS = {
   share_document: 'Shared a file with a client',
   download_document: 'Downloaded a shared file',
   revoke_document: 'Stopped sharing a file',
+  change_market_source: 'Changed a market data source',
+  decide_market_changes: 'Decided market data changes',
+  publish_atlas_version: 'Published a data version',
+  use_atlas_version: 'Switched the data version',
   update_person: 'Changed a person\u2019s access',
 };
 

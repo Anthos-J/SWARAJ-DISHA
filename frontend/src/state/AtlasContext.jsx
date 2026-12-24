@@ -162,12 +162,17 @@ export function AtlasProvider({ children }) {
     return () => window.clearTimeout(timer);
   }, [filters, fetchMap]);
 
+  const loadAttribution = useCallback(() => api.getAttribution().then(setAttribution).catch(() => {}), []);
   useEffect(() => {
-    api.getAttribution().then(setAttribution).catch(() => {});
+    loadAttribution();
     refreshPendingSubmissions();
-  }, [refreshPendingSubmissions]);
+  }, [loadAttribution, refreshPendingSubmissions]);
 
-  const refreshMap = useCallback(() => fetchMap(filters), [fetchMap, filters]);
+  // A new data version changes the credit dates as well as the map
+  const refreshMap = useCallback(() => {
+    loadAttribution();
+    return fetchMap(filters);
+  }, [fetchMap, filters, loadAttribution]);
 
   const toggleBucket = useCallback((bucket) => {
     setFilters((prev) => {

@@ -36,6 +36,7 @@ from backend.db import get_atlas_conn, get_state_conn, utc_now_iso
 MAX_PROBE_URLS = 15
 REQUEST_TIMEOUT_S = 5.0
 URL_BUDGET_S = 15.0  # HEAD, GET and redirects together
+DOWNLOAD_BUDGET_S = 45.0
 MAX_REDIRECTS = 3
 PROBE_WORKERS = 5
 USER_AGENT = "Mozilla/5.0 (compatible; LinkFreshnessCheck/1.0)"
@@ -188,10 +189,12 @@ def _tls_context() -> ssl.SSLContext:
     return ctx
 
 
-def _send(method: str, target: Target, address: str, timeout: float) -> tuple[int, str | None]:
+def _send(
+    method: str, target: Target, address: str, timeout: float, body: bytearray | None = None, max_bytes: int = 0
+) -> tuple[int, str | None]:
     """Make one request to an already checked address. Returns the status and Location header.
 
-    Only headers are read. A timer closes the socket at the deadline, because a per-read timeout
+    Only headers are read, unless `body` is given to collect a 200 answer. A timer closes the socket at the deadline, because a per-read timeout
     alone would let a server that drips one byte at a time hold the connection open.
     """
     deadline = time.monotonic() + timeout
@@ -230,6 +233,12 @@ def _send(method: str, target: Target, address: str, timeout: float) -> tuple[in
         conn.endheaders()
         resp = conn.getresponse()
         result = resp.status, resp.getheader("Location")
+        if body is not None and resp.status == 200:
+            body += resp.read(max_bytes + 1)
+            if len(body) > max_bytes:
+                raise PolicyError("too_large")
+            if expired.is_set() or resp.length:  # cut off before the end
+                raise http.client.IncompleteRead(b"")
         resp.close()
         return result
     except Exception as exc:
@@ -323,6 +332,37 @@ def probe_url(url: str) -> ProbeResult:
     started = time.monotonic()
     r = _follow(url)
     return ProbeResult(r.result, r.http_code, r.error_class, round((time.monotonic() - started) * 1000))
+
+
+class DownloadError(RuntimeError):
+    """A download failed. The message is an error class, never the server's own text."""
+
+
+def download(url: str, max_bytes: int) -> bytes:
+    """Fetch one fixed https file under the same address rules as the link checks."""
+    ends_at = time.monotonic() + DOWNLOAD_BUDGET_S
+    try:
+        for _ in range(MAX_REDIRECTS + 1):
+            target = parse_target(url)
+            if target.scheme != "https":
+                raise PolicyError("scheme_not_allowed")
+            address = _checked_addresses(target, REQUEST_TIMEOUT_S)[0]
+            left = ends_at - time.monotonic()
+            if left <= 0:
+                raise TimeoutError
+            body = bytearray()
+            status, location = _send("GET", target, address, left, body, max_bytes)
+            if status in _REDIRECT_CODES and location:
+                url = urljoin(url, location)
+                continue
+            if status != 200:
+                raise PolicyError(f"http_{status}")
+            return bytes(body)
+        raise PolicyError("too_many_redirects")
+    except PolicyError as exc:
+        raise DownloadError(str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - reported as a plain class
+        raise DownloadError(_error_class(exc)) from exc
 
 
 # ── What to check ──

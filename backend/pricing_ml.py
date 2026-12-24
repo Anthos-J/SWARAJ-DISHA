@@ -1,11 +1,11 @@
 """Local deterministic Fair-Market Quote ML evaluator (Ridge on log1p USD/GPU-hr).
 
-Trains cleanly in memory directly from read-only data/processed/atlas.db (<1s) using
-strictly clean offerings (is_outlier_flagged = 0, exact 1,021 rows). Zero external
+Trains cleanly in memory from the data version in use (<1s) using strictly clean
+offerings (is_outlier_flagged = 0; 1,021 rows in the original data/processed/atlas.db). Zero external
 GPUs or opaque .joblib artifacts committed to Git.
 
 Safeguard #4: Joins chip_specs strictly on amcompute_gpu_label after explicit
-superchip physics aliasing, tracking exact imputed_row_count (327 rows).
+superchip physics aliasing, tracking exact imputed_row_count (327 rows in the original).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from sklearn.model_selection import KFold, cross_val_predict
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from backend.db import ATLAS_DB_PATH, get_atlas_conn
+from backend.db import active_atlas_path, get_atlas_conn
 from backend.schemas import PricingModelStats, QuoteEvaluation
 
 # Explicit superchip alias map -> chip_specs.amcompute_gpu_label values
@@ -105,7 +105,7 @@ class FairMarketQuoteEvaluator:
     """Hybrid Empirical-IQR + Ridge-on-log1p quote evaluator trained from clean atlas.db rows."""
 
     def __init__(self, db_path: Path | None = None) -> None:
-        self.db_path = Path(db_path or ATLAS_DB_PATH).resolve()
+        self.db_path = Path(db_path or active_atlas_path()).resolve()
         self.df: pd.DataFrame = pd.DataFrame()
         self.chip_physics_map: dict[str, dict[str, float]] = {}
         self.numeric_medians: dict[str, float] = {}
@@ -163,7 +163,7 @@ class FairMarketQuoteEvaluator:
             right_on="amcompute_gpu_label",
         )
 
-        # Track exact count of clean rows lacking direct chip_specs match (must equal 327)
+        # Track exact count of clean rows lacking direct chip_specs match (327 in the original)
         self.imputed_row_count = int(joined["amcompute_gpu_label"].isna().sum())
 
         # Compute medians dynamically from joined training DataFrame and store for inference
@@ -211,7 +211,7 @@ class FairMarketQuoteEvaluator:
         denom = np.maximum(y_raw, 0.05)
         self.cv_mape_pct = float(np.mean(np.abs((y_raw - cv_pred) / denom)) * 100.0)
 
-        # Final fit on all 1,021 clean rows
+        # Final fit on all clean rows
         pipeline.fit(X, y_log)
         self.pipeline = pipeline
 
@@ -341,14 +341,20 @@ class FairMarketQuoteEvaluator:
 
 
 _EVALUATOR_LOCK = threading.Lock()
-_EVALUATOR_INSTANCE: FairMarketQuoteEvaluator | None = None
+_EVALUATORS: dict[Path, FairMarketQuoteEvaluator] = {}
+_KEEP_EVALUATORS = 3
 
 
 def get_pricing_evaluator() -> FairMarketQuoteEvaluator:
-    """Lazy thread-safe singleton trained once from read-only atlas.db."""
-    global _EVALUATOR_INSTANCE
-    if _EVALUATOR_INSTANCE is None:
+    """The model for the data version in use, trained once per version. Published files never change."""
+    path = active_atlas_path().resolve()
+    model = _EVALUATORS.get(path)
+    if model is None:
         with _EVALUATOR_LOCK:
-            if _EVALUATOR_INSTANCE is None:
-                _EVALUATOR_INSTANCE = FairMarketQuoteEvaluator()
-    return _EVALUATOR_INSTANCE
+            model = _EVALUATORS.get(path)
+            if model is None:
+                model = FairMarketQuoteEvaluator(path)
+                while len(_EVALUATORS) >= _KEEP_EVALUATORS:
+                    del _EVALUATORS[next(iter(_EVALUATORS))]
+                _EVALUATORS[path] = model
+    return model

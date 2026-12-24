@@ -4,8 +4,8 @@
 **Organization:** ESDS Software Solution (ESDS)\
 **Repository:** `Anthos-J/SWARAJ-DISHA` (`main`)\
 **Last audited:** 2026-12-23, against commit `736d961`\
-**Current status:** Phases 1 to 2E, 3A, 3D, 3E and the ESDS rate card are **built** (2026-12-25); 3D, 3E and the rate card use sample data. Open: two ESDS decisions, a demo rehearsal, and ESDS's login provider, real prices, GST details and contract wording.\
-**Next step:** 3C → 3B, each built with sample data first, so the whole product can be shown to ESDS.
+**Current status:** Phases 1 to 2E, 3A, 3C, 3D, 3E and the ESDS rate card are **built** (2026-12-25); 3D, 3E and the rate card use sample data. Open: two ESDS decisions, a demo rehearsal, and ESDS's login provider, real prices, GST details and contract wording.\
+**Next step:** 3B, the production platform. Then the whole product can be shown to ESDS.
 
 **How to use this file:** work top to bottom. Every task has an ID, the files it touches, and a "Done when" test. Do not start a stage until the previous stage's exit gate passes. Tick the box when the task is merged.
 
@@ -47,7 +47,8 @@ There is no login today, so these limits are only enforced by what each response
 | **Rate card** | ESDS prices for 1, 3 and 5 years, Excel upload | 🟡 Built 2026-12-24 with sample prices |
 | **Phase 3D** | Sales and billing: quote, contract, draft GST invoices | 🟡 Built 2026-12-24 with sample data |
 | **Phase 3E** | GPU health and measured pilot results | 🟡 Built 2026-12-25 with sample readings |
-| **Phase 3C, 3B** | Market data, production platform | 🔮 Next, in this order |
+| **Phase 3C** | Market data updates with approval and versions | ✅ Built 2026-12-25, with real public sources |
+| **Phase 3B** | Production platform | 🔮 Next |
 
 ### Audit baseline (2026-12-23, before Stage 0)
 
@@ -523,6 +524,18 @@ Choices made: the app records a signature made elsewhere and does not sign anyth
 - [ ] **3E.7 On real ESDS machines:** test the agent on a GPU server with InfiniBand, choose the pilot test program and its settings, and agree the 30 days with ESDS.
 
 Choices made: health uses only what the machines report, with no invented temperature limits. GPU health never changes a fit score, ranking or price. The agent does not yet read GPU fault (XID) or NVLink error counts, so those show "Not reported". Partners and clients cannot see this page yet. Real clusters can connect only after 3B, because the app stays off the internet until then.
+
+### 3C tasks
+
+- [x] **3C.1 Sources.** American Compute prices (free with attribution), Epoch AI site timelines (CC BY 4.0) and European Commission digital news (CC BY 4.0). All are official downloads. Each stays off until an Ops Admin confirms its terms.
+- [x] **3C.2 Scheduled collection.** Every day, week or 30 days, or on request. A broken or incomplete file changes nothing.
+- [x] **3C.3 Waiting list.** One entry per company or site, with old and new values. Large price moves and missing companies carry a warning.
+- [x] **3C.4 Versions.** Publishing makes a new data file with its own hash and switches to it. Going back takes one click, and `data/` is never written.
+- [x] **3C.5 Accuracy floor.** The pricing model is retrained for each version. A score under 0.70 stops the publication (the original scores 0.776).
+- [ ] **3C.6 From ESDS:** confirm the use of the three sources, decide who checks changes, and choose Indian news sources with permission to reuse them.
+- [ ] **3C.7 New companies.** The 20 December price file has 43 companies (243 prices) that we do not know. A person must classify each one, and there is no screen for that yet.
+
+Choices made: the sources allow reuse, so real public data is used instead of samples. A full refresh was published and rolled back with the real files on 2026-12-25; the model scored 0.773 with all changes. The news feed is general, so many collections find nothing about AI infrastructure. New chip counts per site are not collected.
 
 ---
 

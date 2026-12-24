@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 from typing import Any, AsyncGenerator
 
@@ -11,7 +12,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.db import get_atlas_conn, get_state_conn, init_state_db  # first: loads .env
-from backend import access, auth, telemetry
+from backend import access, auth, market_data, telemetry
 from backend.pricing_ml import get_pricing_evaluator
 from backend.routers import (
     analytics_routes,
@@ -19,6 +20,7 @@ from backend.routers import (
     client_routes,
     deal_routes,
     map_routes,
+    market_routes,
     match_routes,
     ops_routes,
     partner_routes,
@@ -40,8 +42,12 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     init_state_db(seed=auth.settings.is_demo)
     with get_state_conn() as conn:
         telemetry.delete_old_readings(conn)
+    market_data.check_active_version()
     get_pricing_evaluator()
+    stop = threading.Event()
+    threading.Thread(target=market_data.run_schedule, args=(stop,), name="market-schedule", daemon=True).start()
     yield
+    stop.set()
 
 
 app = FastAPI(
@@ -85,6 +91,7 @@ app.include_router(deal_routes.router)
 app.include_router(rate_card_routes.router)
 app.include_router(sales_routes.router)
 app.include_router(telemetry_routes.router)
+app.include_router(market_routes.router)
 app.include_router(partner_routes.router)
 app.include_router(ops_routes.router)
 app.include_router(analytics_routes.router)

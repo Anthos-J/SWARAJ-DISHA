@@ -189,6 +189,11 @@ def load_clean_offerings() -> list[dict[str, Any]]:
         ]
 
 
+def count_flagged_offerings() -> int:
+    with get_atlas_conn() as conn:
+        return conn.execute("SELECT COUNT(*) FROM compute_offerings WHERE is_outlier_flagged = 1").fetchone()[0]
+
+
 def load_unmapped_matchable_offerings() -> list[dict[str, Any]]:
     with get_atlas_conn() as conn:
         return [
@@ -1660,7 +1665,7 @@ def run_match(spec: ClientBriefInput, top_k: int = 12) -> MatchResponse:
         storage_network_uplift_pct=spec.storage_network_uplift_pct,
         managed_aiops_pct=spec.managed_aiops_pct,
         assumptions=[
-            "All hourly rates strictly exclude 68 outlier-flagged offerings (is_outlier_flagged = 0).",
+            f"All hourly rates strictly exclude {count_flagged_offerings()} outlier-flagged offerings (is_outlier_flagged = 0).",
             "Commitment priority: reserved_3yr_plus → reserved_2yr → reserved_1yr → reserved_short → reserved_unspecified → on_demand.",
             f"Monthly hours: {HOURS_PER_MONTH} hrs/mo ({spec.contract_months * HOURS_PER_MONTH:,} hrs total).",
             f"Power envelope: GPU × TDP × {PUE_OVERHEAD_MULTIPLIER} (host CPU, fabric, storage & PUE).",

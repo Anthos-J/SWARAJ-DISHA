@@ -225,6 +225,16 @@ export const api = {
   startPilot: (pilot) => request('/api/telemetry/pilots', { method: 'POST', body: JSON.stringify(pilot) }),
   // step: finish or cancel
   pilotStep: (id, step) => request(`/api/telemetry/pilots/${encodeURIComponent(id)}/${step}`, { method: 'POST' }),
+  getMarketSummary: () => request('/api/market/summary'),
+  getMarketData: () => request('/api/market/overview'),
+  setMarketSource: (id, settings) =>
+    request(`/api/market/sources/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify(settings) }),
+  collectMarketSource: (id) => request(`/api/market/sources/${encodeURIComponent(id)}/collect`, { method: 'POST' }),
+  getMarketChange: (id) => request(`/api/market/changes/${encodeURIComponent(id)}`),
+  decideMarketChanges: (change_ids, decision) =>
+    request('/api/market/changes/decide', { method: 'POST', body: JSON.stringify({ change_ids, decision }) }),
+  publishMarketData: () => request('/api/market/publish', { method: 'POST' }),
+  useMarketVersion: (id) => request(`/api/market/versions/${encodeURIComponent(id)}/use`, { method: 'POST' }),
   getRateCard: () => request('/api/rate-card'),
   estimateFromRateCard: (payload) =>
     request('/api/rate-card/estimate', { method: 'POST', body: JSON.stringify(payload) }),

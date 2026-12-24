@@ -76,6 +76,15 @@ POLICY: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/sales/invoices/{invoice_id}/paid"): OPS,
     ("POST", "/api/sales/invoices/{invoice_id}/void"): OPS,
     ("GET", "/api/sales/invoices/{invoice_id}/pdf"): STAFF,
+    # Market data. Staff see the version in use; Ops Admin collects, checks and publishes
+    ("GET", "/api/market/summary"): STAFF,
+    ("GET", "/api/market/overview"): OPS,
+    ("POST", "/api/market/sources/{source_id}"): OPS,
+    ("POST", "/api/market/sources/{source_id}/collect"): OPS,
+    ("GET", "/api/market/changes/{change_id}"): OPS,
+    ("POST", "/api/market/changes/decide"): OPS,
+    ("POST", "/api/market/publish"): OPS,
+    ("POST", "/api/market/versions/{version_id}/use"): OPS,
     # GPU health. The agent on a cluster has no account; its signature is checked instead
     ("GET", "/api/telemetry/overview"): STAFF,
     ("POST", "/api/telemetry/reports"): PUBLIC,

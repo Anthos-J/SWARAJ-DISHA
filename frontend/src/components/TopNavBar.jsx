@@ -121,7 +121,7 @@ export default function TopNavBar() {
           <KpiPill
             label="Prices"
             value={kpis?.clean_offerings_total?.toLocaleString() ?? '—'}
-            title={`Strictly excludes ${kpis?.outlier_offerings_total ?? 68} flagged outlier rows.`}
+            title={`Strictly excludes ${kpis?.outlier_offerings_total ?? 'all'} flagged outlier rows.`}
           />
         </div>
 

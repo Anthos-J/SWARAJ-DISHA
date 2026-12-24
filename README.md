@@ -116,6 +116,16 @@ The **GPU Health** page shows how busy the connected GPUs are, their power use a
 
 For a pilot, open the RFQ in the Deal Room, then **Pilot Results** and **Start 24-hour pilot**. The test program writes its results to a file, and the agent sends them with `--results` (format at the top of the script). The result appears by itself after 24 hours.
 
+## Market data
+
+Open **Partner Ops**, then **Market Data** (Ops Admin only).
+
+1. Turn a source on after reading its terms, then select **Collect now**. It also collects by itself on the schedule you choose.
+2. Check the changes. Approve or reject each one, or approve all that have no warnings.
+3. Select **Publish**. This makes a new data version and everyone starts using it.
+
+To go back, select **Use version** beside an earlier one. Versions are stored in `backend/atlas_versions/`, beside the runtime database, so back up both together. The original in `data/` never changes. The schedule runs only while the backend is running.
+
 ## Docker Compose
 
 ```bash

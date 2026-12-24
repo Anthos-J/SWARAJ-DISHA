@@ -3,7 +3,8 @@ import { ArrowUpDown, BadgeCheck, ExternalLink, MapPin, MapPinOff, Search } from
 import { api } from '../api/client';
 import { useAuth } from '../state/AuthContext';
 import LoadError from './LoadError';
-import { BUCKET_META, formatRate, getBucketMeta } from '../utils/formatters';
+import useMarketSummary from '../utils/useMarketSummary';
+import { BUCKET_META, formatDate, formatRate, getBucketMeta } from '../utils/formatters';
 
 export default function PricingDirectory() {
   const { isOps } = useAuth();
@@ -15,6 +16,7 @@ export default function PricingDirectory() {
   const [mappedOnly, setMappedOnly] = useState(false);
   const [bucket, setBucket] = useState('');
   const [search, setSearch] = useState('');
+  const market = useMarketSummary();
   const [sortBy, setSortBy] = useState('default');
   const [sortDir, setSortDir] = useState('asc');
 
@@ -70,7 +72,8 @@ export default function PricingDirectory() {
           <p className="mt-1 text-xs text-muted">
             All <span className="font-mono text-ivory">{data.meta?.total_providers ?? 201}</span> canonical providers — explicitly exposing{' '}
             <span className="font-mono text-champagne">{data.meta?.total_unmapped ?? 91}</span> unmapped AmCompute clouds with zero fabricated map pins.
-            All hourly rates strictly exclude 68 outlier-flagged rows.
+            All hourly rates strictly exclude{market ? ` ${market.flagged_prices}` : ''} outlier-flagged rows.
+            {market && ` Data version ${market.number}, prices checked up to ${formatDate(market.prices_checked_to)}.`}
           </p>
         </div>
 

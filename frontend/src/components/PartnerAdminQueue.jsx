@@ -17,6 +17,7 @@ import { useAtlas } from '../state/AtlasContext';
 import { formatMw, formatRate, getBucketMeta } from '../utils/formatters';
 import { FairMarketBadge } from './BlindRFQDealRoom';
 import FreshnessAudit from './FreshnessAudit';
+import MarketData from './MarketData';
 import { AuditLogPanel, PeoplePanel } from './AccessAdmin';
 import { useAuth } from '../state/AuthContext';
 
@@ -42,7 +43,7 @@ export default function PartnerAdminQueue() {
   } = useAtlas();
 
   const { user, isDemo } = useAuth();
-  // 'pending' | 'overlays' | 'unmapped' | 'freshness' | 'people' | 'audit'
+  // 'pending' | 'overlays' | 'unmapped' | 'freshness' | 'market' | 'people' | 'audit'
   const [subTab, setSubTab] = useState('pending');
   const [submissions, setSubmissions] = useState([]);
   const [overlays, setOverlays] = useState([]);
@@ -245,6 +246,7 @@ export default function PartnerAdminQueue() {
           label={`Unmapped Cloud Queue (${unmappedData.providers?.length ?? 72} matchable / ${unmappedData.meta?.total_unmapped ?? 91} total)`}
         />
         <TabBtn active={subTab === 'freshness'} onClick={() => setSubTab('freshness')} label="Freshness Audit" />
+        <TabBtn active={subTab === 'market'} onClick={() => setSubTab('market')} label="Market Data" />
         {!isDemo && <TabBtn active={subTab === 'people'} onClick={() => setSubTab('people')} label="People" />}
         <TabBtn active={subTab === 'audit'} onClick={() => setSubTab('audit')} label="Audit Log" />
       </div>
@@ -253,6 +255,8 @@ export default function PartnerAdminQueue() {
       <div className="flex-1 overflow-auto">
         {subTab === 'freshness' ? (
           <FreshnessAudit />
+        ) : subTab === 'market' ? (
+          <MarketData />
         ) : subTab === 'people' ? (
           <PeoplePanel />
         ) : subTab === 'audit' ? (

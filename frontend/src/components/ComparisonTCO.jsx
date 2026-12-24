@@ -363,7 +363,7 @@ export default function ComparisonTCO() {
             Comparison Matrix, 3-Yr TCO Simulator &amp; Blind RFQ Deal Room
           </h1>
           <p className="mt-1 text-xs text-muted">
-            Side-by-side comparison of 2–5 shortlisted facilities using clean pricing only (68 outliers excluded).
+            Side-by-side comparison of 2–5 shortlisted facilities using clean pricing only (outliers excluded).
           </p>
         </div>
 

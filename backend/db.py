@@ -36,6 +36,30 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
+def atlas_versions_dir() -> Path:
+    """Published data versions sit beside the runtime database, never in data/."""
+    return Path(STATE_DB_PATH).parent / "atlas_versions"
+
+
+def active_atlas_path() -> Path:
+    """The data version in use: a published one, or the original file in data/."""
+    state = Path(STATE_DB_PATH)
+    if not state.exists():
+        return ATLAS_DB_PATH
+    conn = sqlite3.connect(f"{state.resolve().as_uri()}?mode=ro", uri=True, timeout=30)
+    try:
+        row = conn.execute(
+            "SELECT v.file_name FROM atlas_active a JOIN atlas_versions v ON v.version_id = a.version_id"
+        ).fetchone()
+    except sqlite3.OperationalError as exc:
+        if "no such table" not in str(exc):
+            raise
+        row = None  # the runtime database has not been set up yet
+    finally:
+        conn.close()
+    return atlas_versions_dir() / row[0] if row else ATLAS_DB_PATH
+
+
 def get_atlas_ro_uri(db_path: Path | None = None) -> str:
     """Build a Windows-safe SQLite read-only URI."""
     target = Path(db_path or ATLAS_DB_PATH).resolve()
@@ -44,8 +68,8 @@ def get_atlas_ro_uri(db_path: Path | None = None) -> str:
 
 @contextmanager
 def get_atlas_conn(db_path: Path | None = None) -> Generator[sqlite3.Connection, None, None]:
-    """Open atlas.db strictly read-only at the SQLite driver level."""
-    uri = get_atlas_ro_uri(db_path)
+    """Open the data version in use strictly read-only at the SQLite driver level."""
+    uri = get_atlas_ro_uri(db_path or active_atlas_path())
     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     try:
@@ -401,6 +425,60 @@ def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
             );
             CREATE UNIQUE INDEX IF NOT EXISTS idx_running_pilot
                 ON telemetry_pilots(cluster_id) WHERE status = 'running';
+
+            CREATE TABLE IF NOT EXISTS market_sources (
+                source_id TEXT PRIMARY KEY,
+                is_on INTEGER NOT NULL,
+                every_days INTEGER NOT NULL,
+                terms_confirmed_by TEXT NOT NULL,
+                terms_confirmed_at TEXT NOT NULL,
+                next_run_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS market_runs (
+                run_id TEXT PRIMARY KEY,
+                source_id TEXT NOT NULL,
+                started_by TEXT NOT NULL,
+                finished_at TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('ok', 'failed')),
+                problem TEXT,
+                source_date TEXT,
+                sha256 TEXT,
+                report_json TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_market_runs ON market_runs(source_id, finished_at);
+            CREATE TABLE IF NOT EXISTS atlas_versions (
+                version_id TEXT PRIMARY KEY,
+                number INTEGER NOT NULL UNIQUE,
+                based_on TEXT REFERENCES atlas_versions(version_id),
+                file_name TEXT NOT NULL,
+                sha256 TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                created_by TEXT NOT NULL,
+                report_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS atlas_active (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                version_id TEXT REFERENCES atlas_versions(version_id),
+                problem TEXT
+            );
+            INSERT OR IGNORE INTO atlas_active (id) VALUES (1);
+            CREATE TABLE IF NOT EXISTS market_changes (
+                change_id TEXT PRIMARY KEY,
+                run_id TEXT NOT NULL REFERENCES market_runs(run_id),
+                source_id TEXT NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN ('prices', 'timeline', 'recheck', 'news')),
+                target_id TEXT NOT NULL,
+                target_name TEXT NOT NULL,
+                fingerprint TEXT NOT NULL,
+                summary_json TEXT NOT NULL,
+                warnings_json TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN
+                    ('pending', 'approved', 'rejected', 'replaced', 'outdated', 'published')),
+                decided_by TEXT,
+                version_id TEXT REFERENCES atlas_versions(version_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_market_changes ON market_changes(status, source_id);
 
             CREATE TABLE IF NOT EXISTS audit_log (
                 audit_id INTEGER PRIMARY KEY AUTOINCREMENT,

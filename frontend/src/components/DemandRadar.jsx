@@ -14,7 +14,8 @@ import { api } from '../api/client';
 import LoadError from './LoadError';
 import legendText from './legendText';
 import { useAtlas } from '../state/AtlasContext';
-import { formatInrCr, formatUsd } from '../utils/formatters';
+import { formatDate, formatInrCr, formatUsd } from '../utils/formatters';
+import useMarketSummary from '../utils/useMarketSummary';
 
 export default function DemandRadar() {
   const { theme } = useAtlas();
@@ -27,6 +28,7 @@ export default function DemandRadar() {
   const provBarColor = isDark ? '#10B981' : '#059669';
   const pipeBarColor = isDark ? '#F59E0B' : '#D97706';
   const siteBarColor = isDark ? '#94A3B8' : '#475569';
+  const market = useMarketSummary();
   const [radar, setRadar] = useState(null);
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -311,6 +313,22 @@ export default function DemandRadar() {
           </table>
         </div>
       </div>
+
+      {market?.news.length > 0 && (
+        <section aria-labelledby="radar-news" className="rounded-xl border border-hairline bg-panel p-4">
+          <h2 id="radar-news" className="font-display text-sm font-semibold text-ivory">AI infrastructure news</h2>
+          <ul className="mt-2 divide-y divide-hairline text-xs">
+            {market.news.map((n) => (
+              <li key={n.url} className="py-2">
+                <a href={n.url} target="_blank" rel="noreferrer" className="font-medium text-ivory hover:text-champagne hover:underline">
+                  {n.title}
+                </a>
+                <span className="block text-muted">{formatDate(n.published)} · {n.source}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

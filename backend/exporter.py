@@ -16,6 +16,7 @@ from backend.config import ATTRIBUTION, IST, get_fx_rate
 from backend.engine import (
     HOURS_PER_MONTH,
     ShortlistEvaluation,
+    count_flagged_offerings,
     evaluate_shortlist,
     to_client_view,
 )
@@ -238,7 +239,7 @@ def generate_boq_workbook(req: BOQExportRequest) -> bytes:
     r2 = _write_banner(
         ws2,
         "SWARAJ DISHA — 3-YEAR RENT VS. TURNKEY PRIVATE BUILD TCO",
-        f"Assumptions: 730 hrs/mo  |  +{req.storage_network_uplift_pct:.0f}% Storage/Net  |  +{req.managed_aiops_pct:.0f}% ESDS AIOps  |  Clean offerings only (68 outliers excluded)",
+        f"Assumptions: 730 hrs/mo  |  +{req.storage_network_uplift_pct:.0f}% Storage/Net  |  +{req.managed_aiops_pct:.0f}% ESDS AIOps  |  Clean offerings only ({count_flagged_offerings()} outliers excluded)",
         len(s2_headers),
     )
     _style_table_header(ws2, r2, s2_headers)
