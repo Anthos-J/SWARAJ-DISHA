@@ -1,0 +1,130 @@
+# The whole product on one server. Start with deploy/README.md.
+name: swaraj-disha
+
+x-safe: &safe
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: {max-size: 20m, max-file: "10"}
+
+services:
+  web:
+    <<: *safe
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args:
+        VITE_CARTO_API_KEY: ${VITE_CARTO_API_KEY:-}
+    ports:
+      - "${LISTEN_ON:-127.0.0.1}:80:80"
+      - "${LISTEN_ON:-127.0.0.1}:443:443"
+    environment:
+      APP_URL: ${APP_URL:?Copy example.env to .env and fill it in}
+      TLS_SETTING: ${TLS_SETTING:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+    volumes:
+      - web_data:/data
+      - web_config:/config
+      - ./certs:/certs:ro
+    networks: [front]
+    depends_on:
+      app: {condition: service_healthy}
+
+  app:
+    <<: *safe
+    build:
+      context: ..
+      dockerfile: deploy/app.Dockerfile
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql://swaraj@db/swaraj
+      DATABASE_PASSWORD_FILE: /run/secrets/database_password
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+      GEMINI_API_KEY_FILE: /run/secrets/gemini_api_key
+      GROQ_API_KEY_FILE: /run/secrets/groq_api_key
+      BACKUP_STATUS_FILE: /status/backup.json
+    secrets: [database_password, oidc_client_secret, gemini_api_key, groq_api_key]
+    tmpfs: [/tmp]
+    volumes:
+      - atlas_versions:/atlas_versions
+      - backup_status:/status:ro
+    networks: [front, database]
+    mem_limit: 2g
+    depends_on:
+      db: {condition: service_healthy}
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: 20m, max-file: "10"}
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin_password
+    secrets: [admin_password, database_password]
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./create-database.sh:/docker-entrypoint-initdb.d/create-database.sh:ro
+    networks: [database]
+    shm_size: 256m
+    stop_grace_period: 1m
+    healthcheck:
+      # Over the network: during first setup the server answers only inside its own container
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "swaraj", "-d", "swaraj"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backup: &backup
+    <<: *safe
+    build:
+      context: ..
+      dockerfile: deploy/backup.Dockerfile
+    environment:
+      BACKUP_KEEP: ${BACKUP_KEEP:-30}
+    secrets: [admin_password]
+    tmpfs: [/tmp]
+    volumes:
+      - atlas_versions:/atlas_versions:ro
+      - ${BACKUP_FOLDER:-backups}:/backups
+      - backup_status:/status
+    networks: [database]
+    depends_on:
+      app: {condition: service_healthy}
+
+  # Only for: docker compose run --rm restore NAME
+  restore:
+    <<: *backup
+    restart: "no"
+    profiles: [tools]
+    entrypoint: [backup, restore]
+    command: []
+    volumes:
+      - atlas_versions:/atlas_versions
+      - ${BACKUP_FOLDER:-backups}:/backups:ro
+    depends_on:
+      db: {condition: service_healthy}
+
+networks:
+  front:
+  database:
+    internal: true  # no way in or out except through the app
+
+volumes:
+  database:
+  atlas_versions:
+  backups:
+  backup_status:
+  web_data:
+  web_config:
+
+secrets:
+  admin_password: {file: ./secrets/admin_password}
+  database_password: {file: ./secrets/database_password}
+  oidc_client_secret: {file: ./secrets/oidc_client_secret}
+  gemini_api_key: {file: ./secrets/gemini_api_key}
+  groq_api_key: {file: ./secrets/groq_api_key}

@@ -1,0 +1,4 @@
+# These run inside Linux containers, where Windows line endings break them
+deploy/** text eol=lf
+backend/migrations/*.sql text eol=lf
+.dockerignore text eol=lf

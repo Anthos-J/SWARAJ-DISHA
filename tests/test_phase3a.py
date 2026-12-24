@@ -536,6 +536,7 @@ def test_audit_log_cannot_be_changed(person: Person, sql: str) -> None:
     assert rows("SELECT * FROM audit_log")
 
 
+@pytest.mark.sqlite_file
 def test_demo_reset_keeps_the_audit_log(person: Person, state_db: Path) -> None:
     person("asha", "presales")
     with db.get_state_conn(state_db) as conn:

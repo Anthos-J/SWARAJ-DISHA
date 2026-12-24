@@ -91,6 +91,7 @@ def test_download_and_upload_round_trip(test_client: TestClient) -> None:
     assert (second.gpus, second.services, second.name) == (first.gpus, first.services, first.name)
 
 
+@pytest.mark.sqlite_file
 def test_demo_reset_brings_samples_back(test_client: TestClient) -> None:
     upload(test_client, real_book())
     with db.get_state_conn() as conn:

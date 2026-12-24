@@ -9,7 +9,7 @@ An end-to-end **Global AI Factory Intelligence, Matchmaking, TCO, and Blind RFQ 
   - `data/processed/atlas.db` — **Strictly Read-Only** master intelligence DB (`?mode=ro`), 7 indexed tables (201 providers, 202 mapped facilities, 1,089 GPU cloud pricing rows, 625 Epoch AI ramp milestones, 276 chip quantity rows, 33 chip physics specs, 5 legal citations).
   - `backend/app_state.db` — **Read-Write** runtime DB (client briefs, Blind RFQ packs, vendor dispatches & quotes, Proof-of-Goodput pilot benchmarks). Seeded with 3 realistic sample briefs on first launch.
 
-There is no login yet. Run the app only on a local or trusted network.
+On your own computer the app starts in demo mode, which has no sign-in. Use it only on a local or trusted network. For real use, see [Sign-in and roles](#sign-in-and-roles) and [deploy/README.md](deploy/README.md).
 
 ## Quickstart (Local Dev)
 
@@ -132,6 +132,19 @@ To go back, select **Use version** beside an earlier one. Versions are stored in
 docker compose up
 ```
 Mounts `data/` strictly read-only (`:ro`), with the API on `127.0.0.1:8000` and the UI on `127.0.0.1:5173`. Only this computer can reach them. The first start downloads packages and takes a few minutes.
+
+## Production
+
+[deploy/README.md](deploy/README.md) explains how to install the whole product on a server: PostgreSQL, HTTPS, daily tested backups and monitoring.
+
+The runtime database is the file `backend/app_state.db`, or PostgreSQL when `DATABASE_URL` is set. Both run the same tests. To run them on PostgreSQL, start a server made only for testing:
+
+```powershell
+docker run -d --rm --name disha-test-db -e POSTGRES_PASSWORD=test-only -p 127.0.0.1:55432:5432 postgres:17-alpine
+$env:TEST_DATABASE_URL = "postgresql://postgres:test-only@127.0.0.1:55432"; .\.venv\Scripts\python.exe -m pytest -q
+```
+
+To change the database structure, add a numbered file to `backend/migrations/`. It is applied at the next start.
 
 ## 8 Application Views
 1. **Global Compute War Room:** Vector map of 165 matchable sites (+ toggleable intel layers), overlapping-pin multi-selector across the 8 stacked metro hubs, `< Prev` / `Next >` keyboard nav, estimated latency rings from 7 hubs, and slide-over Facility Dossier Drawer (Power Reality Bar, Epoch 2018–2030 ramp chart, clean vs flagged pricing, provenance).

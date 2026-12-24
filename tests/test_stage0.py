@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import re
 import sqlite3
 import subprocess
@@ -189,6 +190,7 @@ QUOTE = {
 # ── 0.1 Test isolation (F-01, F-02) ──
 
 
+@pytest.mark.sqlite_file
 def test_tests_never_use_the_real_state_db(state_db: Path) -> None:
     real = (db.REPO_ROOT / "backend" / "app_state.db").resolve()
     with db.get_state_conn() as conn:
@@ -440,9 +442,8 @@ def test_old_notes_field_is_internal(test_client: TestClient) -> None:
     assert "Zenith" not in test_client.get(f"/api/rfq/token/{rfq['dispatches'][0]['token']}").text
     # RFQs stored before Stage 0 kept free text under `notes`
     with db.get_state_conn() as conn:
-        conn.execute(
-            "UPDATE rfq_packs SET spec_snapshot_json = json_set(spec_snapshot_json, '$.notes', 'Zenith legacy')"
-        )
+        spec = json.loads(conn.execute("SELECT spec_snapshot_json FROM rfq_packs").fetchone()[0])
+        conn.execute("UPDATE rfq_packs SET spec_snapshot_json = ?", (json.dumps(spec | {"notes": "Zenith legacy"}),))
     assert "Zenith" not in test_client.get(f"/api/rfq/token/{rfq['dispatches'][0]['token']}").text
 
 

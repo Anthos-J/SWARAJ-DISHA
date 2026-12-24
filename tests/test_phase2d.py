@@ -53,13 +53,9 @@ def net(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return state
 
 
-def logs(path: Any) -> list[dict[str, Any]]:
-    conn = sqlite3.connect(path)
-    conn.row_factory = sqlite3.Row
-    try:
+def logs(path: Any = None) -> list[dict[str, Any]]:
+    with db.get_state_conn(path) as conn:
         return [dict(r) for r in conn.execute("SELECT * FROM freshness_audit_logs ORDER BY audit_id")]
-    finally:
-        conn.close()
 
 
 def category(report: dict[str, Any], key: str) -> dict[str, Any]:
@@ -139,12 +135,10 @@ def test_today_is_the_date_in_india(monkeypatch: pytest.MonkeyPatch) -> None:
     assert report["as_of"] == "2027-01-01" and category(report, "prices")["stale"] == 1021
 
 
-def test_overlay_age_uses_the_date_in_india(test_client: TestClient, state_db: Any) -> None:
+def test_overlay_age_uses_the_date_in_india(test_client: TestClient) -> None:
     approve_overlay(test_client)
-    conn = sqlite3.connect(state_db)
-    conn.execute("UPDATE live_facility_overlays SET approved_at = '2026-12-22T23:19:00+00:00'")
-    conn.commit()
-    conn.close()
+    with db.get_state_conn() as conn:
+        conn.execute("UPDATE live_facility_overlays SET approved_at = '2026-12-22T23:19:00+00:00'")
     overlays = category(freshness_report(30, date(2026, 12, 23)), "overlays")
     assert overlays["oldest"] == "2026-12-23"
 
@@ -391,7 +385,7 @@ def test_callers_cannot_supply_a_url(test_client: TestClient, net: dict[str, Any
 def test_a_run_is_logged(test_client: TestClient, state_db: Any) -> None:
     body = test_client.post(PROBE, json={"limit": 3}).json()
     assert body["checked"] == 3 and body["results"]["reachable"] == 3
-    rows = logs(state_db)
+    rows = logs()
     assert len(rows) == 3
     for r in rows:
         assert r["host"] in r["url"] and r["http_code"] == 200 and r["error_class"] is None
@@ -406,12 +400,12 @@ def test_eighteen_runs_cover_everything_then_start_again(state_db: Any) -> None:
         run_probe()
     coverage = freshness_report()["coverage"]
     assert coverage["checked"] == coverage["total"] == 258 and coverage["runs_left"] == 0
-    urls = [r["url"] for r in logs(state_db)]
+    urls = [r["url"] for r in logs()]
     assert len(urls) == 270 and len(set(urls[:258])) == 258
     # The last run had 12 places to spare, so it began again with the oldest checks
     assert urls[258:] == urls[:12]
     run_probe()
-    assert [r["url"] for r in logs(state_db)][270:] == urls[12:27]
+    assert [r["url"] for r in logs()][270:] == urls[12:27]
 
 
 def test_latest_result_wins(net: dict[str, Any], state_db: Any) -> None:
@@ -428,7 +422,7 @@ def test_partner_links_are_checked_as_untrusted(test_client: TestClient, net: di
     # Sorts before every real link, so it is in the first run
     approve_overlay(test_client, evidence_url="http://aaa.example/x")
     run_probe(1)
-    (row,) = logs(state_db)
+    (row,) = logs()
     assert (row["entity_type"], row["result"], row["error_class"]) == ("overlay", "blocked", "address_not_public")
     assert net["sent"] == []
 
@@ -451,7 +445,7 @@ def test_one_run_at_a_time(test_client: TestClient, net: dict[str, Any], state_d
     finally:
         release.set()
         first.join(5)
-    assert len(logs(state_db)) == 1
+    assert len(logs()) == 1
     assert test_client.post(PROBE, json={"limit": 1}).status_code == 200
 
 

@@ -4,8 +4,8 @@
 **Organization:** ESDS Software Solution (ESDS)\
 **Repository:** `Anthos-J/SWARAJ-DISHA` (`main`)\
 **Last audited:** 2026-12-23, against commit `736d961`\
-**Current status:** Phases 1 to 2E, 3A, 3C, 3D, 3E and the ESDS rate card are **built** (2026-12-25); 3D, 3E and the rate card use sample data. Open: two ESDS decisions, a demo rehearsal, and ESDS's login provider, real prices, GST details and contract wording.\
-**Next step:** 3B, the production platform. Then the whole product can be shown to ESDS.
+**Current status:** Phases 1 to 2E, 3A to 3E and the ESDS rate card are **built** (2026-12-25); 3D, 3E and the rate card use sample data. Open: two ESDS decisions, a demo rehearsal, and ESDS's login provider, real prices, GST details and contract wording.\
+**Next step:** show the product to ESDS. 3B still needs ESDS for hosting, its login system and an outside security test.
 
 **How to use this file:** work top to bottom. Every task has an ID, the files it touches, and a "Done when" test. Do not start a stage until the previous stage's exit gate passes. Tick the box when the task is merged.
 
@@ -48,7 +48,7 @@ There is no login today, so these limits are only enforced by what each response
 | **Phase 3D** | Sales and billing: quote, contract, draft GST invoices | 🟡 Built 2026-12-24 with sample data |
 | **Phase 3E** | GPU health and measured pilot results | 🟡 Built 2026-12-25 with sample readings |
 | **Phase 3C** | Market data updates with approval and versions | ✅ Built 2026-12-25, with real public sources |
-| **Phase 3B** | Production platform | 🔮 Next |
+| **Phase 3B** | Production platform | ✅ Built 2026-12-25 and tried on one computer. Hosting, login and the outside security test need ESDS |
 
 ### Audit baseline (2026-12-23, before Stage 0)
 
@@ -536,6 +536,19 @@ Choices made: health uses only what the machines report, with no invented temper
 - [ ] **3C.7 New companies.** The 20 December price file has 43 companies (243 prices) that we do not know. A person must classify each one, and there is no screen for that yet.
 
 Choices made: the sources allow reuse, so real public data is used instead of samples. A full refresh was published and rolled back with the real files on 2026-12-25; the model scored 0.773 with all changes. The news feed is general, so many collections find nothing about AI infrastructure. New chip counts per site are not collected.
+
+### 3B tasks
+
+- [x] **3B.1 PostgreSQL.** The same code runs on SQLite (demo) and PostgreSQL (production), and all tests pass on both. Schema changes are numbered files, applied at startup.
+- [x] **3B.2 Install package.** `deploy/` starts the web server, app, database and backups with one command, on any server with Docker.
+- [x] **3B.3 Backups.** One a day. Each is restored into a test database before it counts. A full drill with damaged data passed on 2026-12-25.
+- [x] **3B.4 Protection.** Request limits, HTTPS, strict browser rules, secrets in files, and containers without administrator rights. Unsafe settings stop the app from starting.
+- [x] **3B.5 Monitoring.** A System Status page, a health address for monitoring tools, and error references that lead to the log entry.
+- [x] **3B.6 Speed.** The load test found that 40 people opening the map together waited up to 20 seconds. Now it is under 1 second.
+- [ ] **3B.7 From ESDS:** the server and web address, backup storage on another machine, the login provider, and who receives alerts.
+- [ ] **3B.8 Outside security test** on the real server, and a restore drill there. Real client data only after both pass.
+
+Choices made: one server, with at most a day of data lost in a disaster. A second server or continuous archiving can be added if ESDS needs it. Demo data is not moved to production, which starts empty. Known open item: `pillow`, used by the PDF tools, has a reported problem (CVE-2026-137940) without a fix yet. The app never opens images from outside, so the risk looks low; update it when a fix appears.
 
 ---
 

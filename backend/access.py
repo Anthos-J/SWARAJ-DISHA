@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Request
 
-from backend import auth
+from backend import auth, limits
 from backend.auth import CLIENT_VIEWER, OPS_ADMIN, PARTNER, PRESALES
 
 PUBLIC: frozenset[str] = frozenset()  # no sign-in needed
@@ -110,6 +110,7 @@ POLICY: dict[tuple[str, str], frozenset[str]] = {
     ("GET", "/api/ops/audit"): OPS,
     ("GET", "/api/ops/people"): OPS,
     ("POST", "/api/ops/people/{user_id}"): OPS,
+    ("GET", "/api/ops/status"): OPS,
     # Files shared with a client
     ("GET", "/api/client-documents"): DOCUMENT_READERS,
     ("GET", "/api/client-documents/recipients"): STAFF,
@@ -133,6 +134,8 @@ def enforce(request: Request) -> None:
         raise HTTPException(status_code=403, detail="This action is not available.")
     principal = auth.principal_from_request(request)
     request.state.principal = principal
+    if not auth.settings.is_demo:  # the demo has one user, on this computer
+        limits.enforce(request, path, principal.user_id if principal else None)
     if not auth.settings.is_demo and principal and request.method not in SAFE_METHODS:
         # Another website cannot fake the Origin header, so this stops it using someone's session
         if request.headers.get("origin") not in allowed_origins(request):

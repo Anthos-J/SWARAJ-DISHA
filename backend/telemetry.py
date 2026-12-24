@@ -275,20 +275,18 @@ def _store(
     conn: sqlite3.Connection, cluster_id: str, readings: Iterable[Reading], results: Iterable[TestResult]
 ) -> dict[str, int]:
     """The first value for a minute is kept, so repeating a report cannot change history."""
-    before = conn.total_changes
     fields = [f for f in Reading.model_fields if f not in ("node", "at")]
-    conn.executemany(
-        f"INSERT OR IGNORE INTO telemetry_readings (cluster_id, node, at, {', '.join(fields)}) "
-        f"VALUES (?, ?, ?, {', '.join('?' * len(fields))})",
+    new_readings = conn.executemany(
+        f"INSERT INTO telemetry_readings (cluster_id, node, at, {', '.join(fields)}) "
+        f"VALUES (?, ?, ?, {', '.join('?' * len(fields))}) ON CONFLICT DO NOTHING",
         [(cluster_id, r.node, _stamp(r.at), *(getattr(r, f) for f in fields)) for r in readings],
-    )
-    new_readings = conn.total_changes - before
-    conn.executemany(
-        "INSERT OR IGNORE INTO telemetry_results (cluster_id, at, nccl_busbw_gbps, tokens_per_sec, storage_read_gbps) "
-        "VALUES (?, ?, ?, ?, ?)",
+    ).rowcount
+    new_results = conn.executemany(
+        "INSERT INTO telemetry_results (cluster_id, at, nccl_busbw_gbps, tokens_per_sec, storage_read_gbps) "
+        "VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         [(cluster_id, _stamp(r.at), r.nccl_busbw_gbps, r.tokens_per_sec, r.storage_read_gbps) for r in results],
-    )
-    return {"new_readings": new_readings, "new_results": conn.total_changes - before - new_readings}
+    ).rowcount
+    return {"new_readings": max(new_readings, 0), "new_results": max(new_results, 0)}
 
 
 def delete_old_readings(conn: sqlite3.Connection) -> None:
@@ -410,10 +408,10 @@ def _node_health(rows: list[sqlite3.Row], now: datetime) -> dict[str, Any]:
 def _history(conn: sqlite3.Connection, cluster_id: str, since: str) -> list[dict[str, Any]]:
     """Hourly averages. Power is added up across servers; GPU use is weighted by GPUs."""
     rows = conn.execute(
-        "SELECT substr(at, 1, 13) AS hour, SUM(use_w) / SUM(CASE WHEN use_w IS NOT NULL THEN gpus END) AS use_pct, "
-        "SUM(kw) AS kw FROM (SELECT at, node, substr(at, 1, 13) AS h, AVG(gpu_util_pct * gpu_count) AS use_w, "
+        "SELECT h AS hour, SUM(use_w) / SUM(CASE WHEN use_w IS NOT NULL THEN gpus END) AS use_pct, "
+        "SUM(kw) AS kw FROM (SELECT node, substr(at, 1, 13) AS h, AVG(gpu_util_pct * gpu_count) AS use_w, "
         "AVG(gpu_count) AS gpus, AVG(power_kw) AS kw FROM telemetry_readings WHERE cluster_id = ? AND at >= ? "
-        "GROUP BY h, node) GROUP BY hour ORDER BY hour",
+        "GROUP BY h, node) AS by_server GROUP BY h ORDER BY h",
         (cluster_id, since),
     ).fetchall()
     return [

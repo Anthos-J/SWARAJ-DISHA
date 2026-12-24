@@ -15,15 +15,9 @@
       href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
       rel="stylesheet"
       media="print"
-      onload="this.media = 'all'"
+      id="web-fonts"
     />
-    <script>
-      try {
-        if (localStorage.getItem('esds_atlas_theme_v1') === 'dark') {
-          document.documentElement.classList.add('dark');
-        }
-      } catch (e) {}
-    </script>
+    <script src="/start.js"></script>
   </head>
   <body class="bg-obsidian text-ivory antialiased selection:bg-champagne/25 selection:text-ivory">
     <div id="root"></div>

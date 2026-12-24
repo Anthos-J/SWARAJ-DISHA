@@ -305,7 +305,7 @@ def next_number(conn: sqlite3.Connection, name: str) -> int:
     """Counters live in `id_counters`, which a demo reset keeps, so a number is never reused."""
     row = conn.execute(
         "INSERT INTO id_counters (name, last_value) VALUES (?, 1) "
-        "ON CONFLICT(name) DO UPDATE SET last_value = last_value + 1 RETURNING last_value",
+        "ON CONFLICT(name) DO UPDATE SET last_value = id_counters.last_value + 1 RETURNING last_value",
         (name,),
     ).fetchone()
     return int(row[0])

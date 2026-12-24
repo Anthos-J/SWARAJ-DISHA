@@ -568,7 +568,9 @@ def set_source(conn: sqlite3.Connection, who: Principal, source_id: str, is_on: 
         return
     keep = old is not None and bool(old["is_on"])  # changing the days is not a new confirmation
     conn.execute(
-        "INSERT OR REPLACE INTO market_sources VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO market_sources VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(source_id) DO UPDATE SET "
+        "is_on = excluded.is_on, every_days = excluded.every_days, terms_confirmed_by = excluded.terms_confirmed_by, "
+        "terms_confirmed_at = excluded.terms_confirmed_at, next_run_at = excluded.next_run_at",
         (
             source_id, int(is_on), every_days,
             old["terms_confirmed_by"] if keep or not is_on else who.name,
@@ -1016,7 +1018,7 @@ def overview(conn: sqlite3.Connection) -> dict[str, Any]:
     active = conn.execute("SELECT * FROM atlas_active").fetchone()
     changes = conn.execute(
         "SELECT * FROM market_changes WHERE status IN ('pending', 'approved', 'rejected') "
-        "ORDER BY warnings_json = '[]', source_id, target_name COLLATE NOCASE LIMIT 1000"
+        "ORDER BY warnings_json = '[]', source_id, LOWER(target_name) LIMIT 1000"
     ).fetchall()
     versions = [
         {

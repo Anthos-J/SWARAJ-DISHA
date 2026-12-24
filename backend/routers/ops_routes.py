@@ -6,7 +6,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from backend import audit, freshness
+from backend import audit, freshness, monitoring
 from backend.auth import PARTNER, Principal, current_user
 from backend.db import get_atlas_conn, get_state_conn
 from backend.schemas import FreshnessProbeRequest, PersonUpdate
@@ -27,6 +27,12 @@ def probe_freshness(req: FreshnessProbeRequest) -> dict[str, Any]:
         return freshness.run_probe(req.limit)
     except freshness.ProbeBusyError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/status")
+def get_status() -> dict[str, Any]:
+    """Database, backups, errors and disk space, with anything that needs attention first."""
+    return monitoring.system_status()
 
 
 @router.get("/audit")

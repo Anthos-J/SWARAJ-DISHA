@@ -3,8 +3,8 @@
 Storage boundaries:
 - data/processed/atlas.db: STRICTLY READ-ONLY master intelligence database
   opened using Path.resolve().as_uri() + "?mode=ro" for Windows safety.
-- backend/app_state.db: READ-WRITE runtime database storing client briefs,
-  blind RFQ packs, vendor dispatches/quotes, and pilot benchmarks.
+- The runtime database: READ-WRITE, for briefs, RFQs, quotes, billing and everything else.
+  PostgreSQL when DATABASE_URL is set, otherwise the file backend/app_state.db.
 """
 
 from __future__ import annotations
@@ -13,17 +13,20 @@ import json
 import os
 import re
 import sqlite3
+import threading
 import uuid
+from collections import OrderedDict
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Generator
+from typing import Any, Generator, Iterator
 
 from backend import config as _config  # noqa: F401  (loads .env before the paths below)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ATLAS_DB_PATH = Path(os.getenv("ATLAS_DB_PATH", str(REPO_ROOT / "data" / "processed" / "atlas.db")))
 STATE_DB_PATH = Path(os.getenv("STATE_DB_PATH", str(REPO_ROOT / "backend" / "app_state.db")))
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 MAP_GEOJSON_PATH = REPO_ROOT / "data" / "processed" / "map_pins.geojson"
 
 # Safeguard #4: Display-layer HQ override for PRV_ESDS without mutating atlas.db
@@ -38,19 +41,27 @@ def utc_now_iso() -> str:
 
 def atlas_versions_dir() -> Path:
     """Published data versions sit beside the runtime database, never in data/."""
-    return Path(STATE_DB_PATH).parent / "atlas_versions"
+    folder = os.getenv("ATLAS_VERSIONS_DIR", "").strip()
+    return Path(folder) if folder else Path(STATE_DB_PATH).parent / "atlas_versions"
+
+
+_ACTIVE_FILE = "SELECT v.file_name FROM atlas_active a JOIN atlas_versions v ON v.version_id = a.version_id"
 
 
 def active_atlas_path() -> Path:
     """The data version in use: a published one, or the original file in data/."""
+    if DATABASE_URL:
+        with get_state_conn() as conn:
+            if conn.execute("SELECT to_regclass('atlas_active')").fetchone()[0] is None:
+                return ATLAS_DB_PATH  # the runtime database has not been set up yet
+            row = conn.execute(_ACTIVE_FILE).fetchone()
+        return atlas_versions_dir() / row[0] if row else ATLAS_DB_PATH
     state = Path(STATE_DB_PATH)
     if not state.exists():
         return ATLAS_DB_PATH
     conn = sqlite3.connect(f"{state.resolve().as_uri()}?mode=ro", uri=True, timeout=30)
     try:
-        row = conn.execute(
-            "SELECT v.file_name FROM atlas_active a JOIN atlas_versions v ON v.version_id = a.version_id"
-        ).fetchone()
+        row = conn.execute(_ACTIVE_FILE).fetchone()
     except sqlite3.OperationalError as exc:
         if "no such table" not in str(exc):
             raise
@@ -66,13 +77,63 @@ def get_atlas_ro_uri(db_path: Path | None = None) -> str:
     return f"{target.as_uri()}?mode=ro"
 
 
+class _SavedRows:
+    """A finished answer, read like a cursor."""
+
+    def __init__(self, rows: tuple[sqlite3.Row, ...]) -> None:
+        self._rows = iter(rows)
+
+    def __iter__(self) -> Iterator[sqlite3.Row]:
+        return self._rows
+
+    def fetchone(self) -> sqlite3.Row | None:
+        return next(self._rows, None)
+
+    def fetchall(self) -> list[sqlite3.Row]:
+        return list(self._rows)
+
+
+class AtlasConnection(sqlite3.Connection):
+    """Keeps the answers to earlier queries, because the file of a data version never changes.
+
+    Besides saving work, this is what keeps the app fast for many people at once: `sqlite3` hands
+    over Python's lock for every row it reads, so many simultaneous readers slow each other down.
+    """
+
+    file_key: tuple[str, int, int]
+
+    def execute(self, sql: str, params: Any = (), /) -> Any:
+        if not sql.lstrip()[:6].upper() == "SELECT":
+            return super().execute(sql, params)
+        key = (self.file_key, sql, tuple(params))
+        with _answers_lock:
+            rows = _answers.get(key)
+            if rows is not None:
+                _answers.move_to_end(key)
+        if rows is None:
+            rows = tuple(super().execute(sql, params).fetchall())
+            with _answers_lock:
+                _answers[key] = rows
+                while len(_answers) > MAX_ANSWERS:
+                    _answers.popitem(last=False)
+        return _SavedRows(rows)
+
+
+MAX_ANSWERS = 2_000
+_answers: OrderedDict[tuple[Any, ...], tuple[sqlite3.Row, ...]] = OrderedDict()
+_answers_lock = threading.Lock()
+
+
 @contextmanager
 def get_atlas_conn(db_path: Path | None = None) -> Generator[sqlite3.Connection, None, None]:
     """Open the data version in use strictly read-only at the SQLite driver level."""
-    uri = get_atlas_ro_uri(db_path or active_atlas_path())
-    conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
+    target = Path(db_path or active_atlas_path()).resolve()
+    uri = get_atlas_ro_uri(target)
+    conn = sqlite3.connect(uri, uri=True, check_same_thread=False, factory=AtlasConnection)
     conn.row_factory = sqlite3.Row
     try:
+        stat = target.stat()
+        conn.file_key = (str(target), stat.st_mtime_ns, stat.st_size)
         yield conn
     finally:
         conn.close()
@@ -80,7 +141,13 @@ def get_atlas_conn(db_path: Path | None = None) -> Generator[sqlite3.Connection,
 
 @contextmanager
 def get_state_conn(db_path: Path | None = None) -> Generator[sqlite3.Connection, None, None]:
-    """Open backend/app_state.db in read-write mode with WAL and FK enforcement."""
+    """Open the runtime database for one transaction. A path always means that SQLite file."""
+    if DATABASE_URL and db_path is None:
+        from backend import pg  # lazy: the demo does not need the PostgreSQL driver
+
+        with pg.connect(DATABASE_URL, os.getenv("DATABASE_PASSWORD")) as pg_conn:
+            yield pg_conn  # type: ignore[misc]
+        return
     target = Path(db_path or STATE_DB_PATH).resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(target), check_same_thread=False)
@@ -110,418 +177,12 @@ def apply_provider_display_override(provider: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-def _add_missing_columns(conn: sqlite3.Connection, table: str, columns: dict[str, str]) -> None:
-    """Add columns only when absent, so existing runtime data is always kept."""
-    present = {str(r["name"]) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
-    for name, sql_type in columns.items():
-        if name not in present:
-            conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
-
-
 def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
-    """Create app_state.db tables idempotently and optionally seed sample briefs."""
+    """Bring the runtime database up to date and optionally seed sample briefs."""
+    from backend import migrate  # lazy: migrate uses this module
+
     with get_state_conn(db_path) as conn:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS client_briefs (
-                brief_id TEXT PRIMARY KEY,
-                client_name TEXT NOT NULL,
-                is_confidential INTEGER NOT NULL DEFAULT 0,
-                raw_input_text TEXT NOT NULL,
-                parsed_spec_json TEXT NOT NULL,
-                sizing_output_json TEXT NOT NULL,
-                top_matches_json TEXT NOT NULL,
-                split_plan_json TEXT,
-                estimated_3yr_value_usd REAL,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS rfq_packs (
-                rfq_id TEXT PRIMARY KEY,
-                brief_id TEXT,
-                anonymized_code TEXT NOT NULL UNIQUE,
-                spec_snapshot_json TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'open',
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (brief_id) REFERENCES client_briefs(brief_id) ON DELETE SET NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS rfq_dispatches (
-                dispatch_id TEXT PRIMARY KEY,
-                rfq_id TEXT NOT NULL,
-                token TEXT NOT NULL UNIQUE,
-                facility_id TEXT NOT NULL,
-                provider_id TEXT NOT NULL,
-                provider_name TEXT NOT NULL,
-                quoted_usd_hr REAL,
-                commitment_offered TEXT,
-                handover_weeks INTEGER,
-                sla_uptime_pct REAL,
-                spare_node_pct REAL,
-                interconnect_confirmed TEXT,
-                vendor_notes TEXT,
-                status TEXT NOT NULL DEFAULT 'pending',
-                updated_at TEXT NOT NULL,
-                site_name TEXT,
-                country TEXT,
-                supply_bucket TEXT,
-                FOREIGN KEY (rfq_id) REFERENCES rfq_packs(rfq_id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS pilot_benchmarks (
-                benchmark_id TEXT PRIMARY KEY,
-                rfq_id TEXT NOT NULL,
-                provider_id TEXT NOT NULL,
-                nccl_busbw_gbps REAL NOT NULL,
-                tokens_per_sec REAL NOT NULL,
-                storage_read_gbps REAL NOT NULL,
-                thermal_throttle_detected INTEGER NOT NULL DEFAULT 0,
-                verified_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (rfq_id) REFERENCES rfq_packs(rfq_id) ON DELETE CASCADE
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_rfq_disp_rfq ON rfq_dispatches(rfq_id);
-            CREATE INDEX IF NOT EXISTS idx_rfq_disp_tok ON rfq_dispatches(token);
-            CREATE INDEX IF NOT EXISTS idx_bench_rfq ON pilot_benchmarks(rfq_id);
-
-            CREATE TABLE IF NOT EXISTS partner_submissions (
-                submission_id TEXT PRIMARY KEY,
-                submission_type TEXT NOT NULL CHECK (submission_type IN ('claim_existing_pin', 'map_unmapped_provider', 'new_facility')),
-                facility_id TEXT,
-                provider_id TEXT,
-                provider_name TEXT NOT NULL,
-                site_name TEXT NOT NULL,
-                supply_bucket TEXT NOT NULL DEFAULT 'neocloud',
-                country TEXT NOT NULL,
-                city_or_region TEXT NOT NULL,
-                lat REAL,
-                lng REAL,
-                available_gpu_model TEXT NOT NULL,
-                available_gpu_count INTEGER NOT NULL CHECK (available_gpu_count > 0),
-                wholesale_usd_hr REAL CHECK (wholesale_usd_hr IS NULL OR wholesale_usd_hr > 0),
-                commitment_offered TEXT NOT NULL DEFAULT 'reserved_3yr_plus',
-                handover_weeks INTEGER CHECK (handover_weeks IS NULL OR handover_weeks >= 0),
-                interconnect_confirmed TEXT NOT NULL DEFAULT 'unverified_confirm_rfq',
-                energized_mw_live REAL CHECK (energized_mw_live IS NULL OR energized_mw_live >= 0),
-                cooling_type TEXT,
-                compliance_notes TEXT,
-                contact_name TEXT NOT NULL,
-                contact_email TEXT NOT NULL,
-                evidence_url TEXT,
-                status TEXT NOT NULL DEFAULT 'pending_review' CHECK (status IN ('pending_review', 'approved', 'rejected')),
-                reviewer_notes TEXT,
-                created_at TEXT NOT NULL,
-                reviewed_at TEXT
-            );
-            CREATE INDEX IF NOT EXISTS idx_ps_status ON partner_submissions(status, created_at);
-            CREATE INDEX IF NOT EXISTS idx_ps_provider ON partner_submissions(provider_id);
-
-            CREATE TABLE IF NOT EXISTS live_facility_overlays (
-                overlay_id TEXT PRIMARY KEY,
-                submission_id TEXT NOT NULL UNIQUE,
-                facility_id TEXT NOT NULL UNIQUE,
-                provider_id TEXT NOT NULL,
-                provider_name TEXT NOT NULL,
-                site_name TEXT NOT NULL,
-                supply_bucket TEXT NOT NULL,
-                country TEXT NOT NULL,
-                city_or_region TEXT NOT NULL,
-                lat REAL NOT NULL,
-                lng REAL NOT NULL,
-                coord_precision TEXT NOT NULL DEFAULT 'partner_verified',
-                available_gpu_model TEXT NOT NULL,
-                available_gpu_count INTEGER NOT NULL,
-                wholesale_usd_hr REAL,
-                commitment_offered TEXT NOT NULL,
-                handover_weeks INTEGER,
-                interconnect_confirmed TEXT NOT NULL,
-                energized_mw_live REAL,
-                cooling_type TEXT,
-                compliance_notes TEXT,
-                evidence_url TEXT,
-                provenance_badge TEXT NOT NULL DEFAULT 'Partner-Verified Live',
-                approved_at TEXT NOT NULL,
-                FOREIGN KEY (submission_id) REFERENCES partner_submissions(submission_id)
-            );
-            CREATE INDEX IF NOT EXISTS idx_lfo_provider ON live_facility_overlays(provider_id);
-
-            CREATE TABLE IF NOT EXISTS freshness_audit_logs (
-                audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                url TEXT NOT NULL,
-                host TEXT NOT NULL,
-                entity_type TEXT NOT NULL,
-                entity_id TEXT NOT NULL,
-                result TEXT NOT NULL,
-                http_code INTEGER,
-                latency_ms INTEGER NOT NULL,
-                checked_at TEXT NOT NULL,
-                error_class TEXT
-            );
-            CREATE INDEX IF NOT EXISTS idx_fal_url ON freshness_audit_logs(url);
-
-            CREATE TABLE IF NOT EXISTS id_counters (
-                name TEXT PRIMARY KEY,
-                last_value INTEGER NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS app_users (
-                user_id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                email TEXT,
-                roles TEXT NOT NULL,
-                provider_id TEXT,
-                is_disabled INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL,
-                last_login_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS auth_sessions (
-                session_hash TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL REFERENCES app_users(user_id) ON DELETE CASCADE,
-                roles TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                last_seen_at TEXT NOT NULL,
-                expires_at TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_sessions_user ON auth_sessions(user_id);
-
-            CREATE TABLE IF NOT EXISTS auth_logins (
-                state_hash TEXT PRIMARY KEY,
-                binding_hash TEXT NOT NULL,
-                nonce TEXT NOT NULL,
-                code_verifier TEXT NOT NULL,
-                return_to TEXT NOT NULL,
-                expires_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS submission_approvals (
-                submission_id TEXT NOT NULL REFERENCES partner_submissions(submission_id) ON DELETE CASCADE,
-                approver_id TEXT NOT NULL,
-                approver_name TEXT NOT NULL,
-                approved_at TEXT NOT NULL,
-                PRIMARY KEY (submission_id, approver_id)
-            );
-
-            CREATE TABLE IF NOT EXISTS client_documents (
-                document_id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL REFERENCES app_users(user_id) ON DELETE CASCADE,
-                title TEXT NOT NULL,
-                filename TEXT NOT NULL,
-                media_type TEXT NOT NULL,
-                content BLOB NOT NULL,
-                shared_by TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                revoked_at TEXT
-            );
-
-            CREATE TABLE IF NOT EXISTS rate_cards (
-                card_id TEXT PRIMARY KEY,
-                is_sample INTEGER NOT NULL,
-                content_json TEXT NOT NULL,
-                uploaded_by TEXT NOT NULL,
-                uploaded_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS sales_quotes (
-                quote_id TEXT PRIMARY KEY,
-                number TEXT NOT NULL UNIQUE,
-                status TEXT NOT NULL CHECK (status IN ('draft', 'approved', 'accepted', 'declined')),
-                content_json TEXT NOT NULL,
-                edited_by_id TEXT NOT NULL,
-                edited_by TEXT NOT NULL,
-                approved_by TEXT,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS sales_contracts (
-                contract_id TEXT PRIMARY KEY,
-                number TEXT NOT NULL UNIQUE,
-                quote_id TEXT NOT NULL UNIQUE REFERENCES sales_quotes(quote_id),
-                status TEXT NOT NULL CHECK (status IN ('awaiting_signature', 'active', 'cancelled')),
-                content_json TEXT NOT NULL,
-                start_date TEXT NOT NULL,
-                end_date TEXT NOT NULL,
-                signer_name TEXT,
-                signed_on TEXT,
-                signature_reference TEXT,
-                created_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS sales_invoices (
-                invoice_id TEXT PRIMARY KEY,
-                number TEXT NOT NULL UNIQUE,
-                contract_id TEXT NOT NULL REFERENCES sales_contracts(contract_id),
-                period_no INTEGER NOT NULL,
-                status TEXT NOT NULL CHECK (status IN ('draft', 'approved', 'paid', 'void')),
-                content_json TEXT NOT NULL,
-                period_start TEXT NOT NULL,
-                period_end TEXT NOT NULL,
-                due_date TEXT NOT NULL,
-                approved_by TEXT,
-                paid_on TEXT,
-                payment_reference TEXT,
-                created_at TEXT NOT NULL
-            );
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_invoice_period
-                ON sales_invoices(contract_id, period_no) WHERE status != 'void';
-            CREATE TABLE IF NOT EXISTS sales_outbox (
-                outbox_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                system TEXT NOT NULL,
-                event TEXT NOT NULL,
-                target_id TEXT NOT NULL,
-                payload_json TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS telemetry_clusters (
-                cluster_id TEXT PRIMARY KEY,
-                facility_id TEXT NOT NULL,
-                provider_id TEXT NOT NULL,
-                site_name TEXT NOT NULL,
-                name TEXT NOT NULL,
-                gpu_label TEXT NOT NULL,
-                gpu_count INTEGER NOT NULL,
-                public_key TEXT NOT NULL UNIQUE,
-                consent_json TEXT,
-                is_sample INTEGER NOT NULL,
-                created_at TEXT NOT NULL,
-                disconnected_at TEXT
-            );
-            CREATE TABLE IF NOT EXISTS telemetry_readings (
-                cluster_id TEXT NOT NULL REFERENCES telemetry_clusters(cluster_id),
-                node TEXT NOT NULL,
-                at TEXT NOT NULL,
-                gpu_count INTEGER NOT NULL,
-                gpu_util_pct REAL,
-                gpu_temp_c_max REAL,
-                power_kw REAL,
-                throttled_gpus INTEGER,
-                gpu_faults INTEGER,
-                nvlink_errors INTEGER,
-                ib_links_up INTEGER,
-                ib_links_total INTEGER,
-                PRIMARY KEY (cluster_id, node, at)
-            ) WITHOUT ROWID;
-            CREATE INDEX IF NOT EXISTS idx_reading_time ON telemetry_readings(at);
-            CREATE TABLE IF NOT EXISTS telemetry_results (
-                cluster_id TEXT NOT NULL REFERENCES telemetry_clusters(cluster_id),
-                at TEXT NOT NULL,
-                nccl_busbw_gbps REAL NOT NULL,
-                tokens_per_sec REAL NOT NULL,
-                storage_read_gbps REAL NOT NULL,
-                PRIMARY KEY (cluster_id, at)
-            ) WITHOUT ROWID;
-            CREATE TABLE IF NOT EXISTS telemetry_pilots (
-                pilot_id TEXT PRIMARY KEY,
-                rfq_id TEXT NOT NULL REFERENCES rfq_packs(rfq_id) ON DELETE CASCADE,
-                dispatch_id TEXT NOT NULL,
-                cluster_id TEXT NOT NULL REFERENCES telemetry_clusters(cluster_id),
-                hours INTEGER NOT NULL,
-                starts_at TEXT NOT NULL,
-                ends_at TEXT NOT NULL,
-                status TEXT NOT NULL CHECK (status IN ('running', 'finished', 'failed', 'cancelled')),
-                problem TEXT,
-                started_by TEXT NOT NULL
-            );
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_running_pilot
-                ON telemetry_pilots(cluster_id) WHERE status = 'running';
-
-            CREATE TABLE IF NOT EXISTS market_sources (
-                source_id TEXT PRIMARY KEY,
-                is_on INTEGER NOT NULL,
-                every_days INTEGER NOT NULL,
-                terms_confirmed_by TEXT NOT NULL,
-                terms_confirmed_at TEXT NOT NULL,
-                next_run_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS market_runs (
-                run_id TEXT PRIMARY KEY,
-                source_id TEXT NOT NULL,
-                started_by TEXT NOT NULL,
-                finished_at TEXT NOT NULL,
-                status TEXT NOT NULL CHECK (status IN ('ok', 'failed')),
-                problem TEXT,
-                source_date TEXT,
-                sha256 TEXT,
-                report_json TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_market_runs ON market_runs(source_id, finished_at);
-            CREATE TABLE IF NOT EXISTS atlas_versions (
-                version_id TEXT PRIMARY KEY,
-                number INTEGER NOT NULL UNIQUE,
-                based_on TEXT REFERENCES atlas_versions(version_id),
-                file_name TEXT NOT NULL,
-                sha256 TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                created_by TEXT NOT NULL,
-                report_json TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS atlas_active (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                version_id TEXT REFERENCES atlas_versions(version_id),
-                problem TEXT
-            );
-            INSERT OR IGNORE INTO atlas_active (id) VALUES (1);
-            CREATE TABLE IF NOT EXISTS market_changes (
-                change_id TEXT PRIMARY KEY,
-                run_id TEXT NOT NULL REFERENCES market_runs(run_id),
-                source_id TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN ('prices', 'timeline', 'recheck', 'news')),
-                target_id TEXT NOT NULL,
-                target_name TEXT NOT NULL,
-                fingerprint TEXT NOT NULL,
-                summary_json TEXT NOT NULL,
-                warnings_json TEXT NOT NULL,
-                payload_json TEXT NOT NULL,
-                status TEXT NOT NULL CHECK (status IN
-                    ('pending', 'approved', 'rejected', 'replaced', 'outdated', 'published')),
-                decided_by TEXT,
-                version_id TEXT REFERENCES atlas_versions(version_id)
-            );
-            CREATE INDEX IF NOT EXISTS idx_market_changes ON market_changes(status, source_id);
-
-            CREATE TABLE IF NOT EXISTS audit_log (
-                audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                at TEXT NOT NULL,
-                actor_id TEXT NOT NULL,
-                actor_name TEXT NOT NULL,
-                action TEXT NOT NULL,
-                target_type TEXT NOT NULL,
-                target_id TEXT,
-                detail_json TEXT NOT NULL
-            );
-            CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log
-                BEGIN SELECT RAISE(ABORT, 'The audit log cannot be changed'); END;
-            CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log
-                BEGIN SELECT RAISE(ABORT, 'The audit log cannot be changed'); END;
-            """
-        )
-        # Databases created before Stage 0 lack the site details captured at dispatch time.
-        _add_missing_columns(
-            conn,
-            "rfq_dispatches",
-            {
-                "site_name": "TEXT",
-                "country": "TEXT",
-                "supply_bucket": "TEXT",
-                "expires_at": "TEXT",
-                "revoked_at": "TEXT",
-            },
-        )
-        _add_missing_columns(
-            conn,
-            "pilot_benchmarks",
-            {
-                "source": "TEXT NOT NULL DEFAULT 'typed'",
-                "is_sample": "INTEGER NOT NULL DEFAULT 0",
-                "pilot_id": "TEXT",
-                "hours": "INTEGER",
-                "coverage_pct": "INTEGER",
-                "test_runs": "INTEGER",
-            },
-        )
-        _add_missing_columns(conn, "partner_submissions", {"submitted_by": "TEXT", "submitted_by_staff": "INTEGER"})
-
+        migrate.run(conn)
     if seed:
         seed_sample_briefs_if_empty(db_path)
 

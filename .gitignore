@@ -11,6 +11,8 @@ __pycache__/
 .env
 .env.local
 .env.*.local
+deploy/secrets/
+deploy/certs/
 
 # Runtime SQLite state (auto-created & seeded on startup — do NOT push)
 backend/app_state.db

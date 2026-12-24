@@ -1,4 +1,5 @@
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+// A built app with no address set uses the site it is served from
+const API_BASE = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000' : '')).replace(/\/$/, '');
 
 // Sent when the server says the session has ended, so the app can ask the user to sign in again
 export const SIGNED_OUT_EVENT = 'swaraj:signed-out';
@@ -196,6 +197,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ reviewer_notes }),
     }),
+  getSystemStatus: () => request('/api/ops/status'),
   getFreshness: (staleDays) => request(`/api/ops/freshness?stale_days=${staleDays}`),
   probeFreshness: () => request('/api/ops/freshness/probe', { method: 'POST', body: '{}' }),
   listLiveOverlays: () => request('/api/partners/overlays'),

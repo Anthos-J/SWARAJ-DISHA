@@ -280,6 +280,7 @@ def test_months_join_without_gaps(start: date) -> None:
     assert sales.period(start, 12)[1] == sales.add_months(start, 12) - timedelta(days=1)
 
 
+@pytest.mark.sqlite_file
 def test_financial_year_and_numbers_after_a_reset(test_client: TestClient) -> None:
     assert [sales.fiscal_year(d) for d in (date(2027, 3, 31), date(2027, 4, 1))] == ["2627", "2728"]
     make(test_client)

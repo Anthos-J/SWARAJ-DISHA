@@ -12,7 +12,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.db import get_atlas_conn, get_state_conn, init_state_db  # first: loads .env
-from backend import access, auth, market_data, telemetry
+from backend import access, auth, config, market_data, monitoring, telemetry
 from backend.pricing_ml import get_pricing_evaluator
 from backend.routers import (
     analytics_routes,
@@ -31,10 +31,14 @@ from backend.routers import (
 )
 
 
+config.check_production()
+monitoring.set_up_logging()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     """Initialize read-write app_state.db, seed sample briefs, and warm pricing ML model."""
-    if auth.settings.is_demo:
+    if auth.settings.is_demo and not config.is_production():
         logging.getLogger("uvicorn.error").warning(
             "AUTH_MODE=demo: there is no sign-in. Run this only on this computer or a trusted network."
         )
@@ -73,6 +77,7 @@ allow_origins = sorted(
 )
 app.state.allow_origins = allow_origins
 
+app.add_middleware(monitoring.RequestLog)  # inside CORS, so a browser can read its answers
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allow_origins,
@@ -99,7 +104,7 @@ app.include_router(analytics_routes.router)
 
 @app.get("/api/health", tags=["system"])
 def health_check(request: Request) -> dict[str, Any]:
-    """Check both databases and the pricing model. Only ESDS staff see the row counts."""
+    """Check both databases. Answers 503 when one is down. Only ESDS staff see the row counts."""
     atlas_counts: dict[str, int] = {}
     with get_atlas_conn() as conn:
         for table in (
@@ -125,14 +130,16 @@ def health_check(request: Request) -> dict[str, Any]:
             "freshness_audit_logs",
         ):
             state_counts[table] = int(conn.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0])
+        # "attention" still answers 200: the app works, but someone should look at System Status
+        status = "attention" if monitoring.needs_attention(conn) else "ok"
 
     principal = request.state.principal
     if principal is None or not principal.is_staff:
-        return {"status": "ok"}
+        return {"status": status}
 
     ml_stats = get_pricing_evaluator().get_model_stats().model_dump()
     return {
-        "status": "ok",
+        "status": status,
         "atlas_db": {"mode": "read_only", "counts": atlas_counts},
         "state_db": {"mode": "read_write", "counts": state_counts},
         "pricing_ml": {

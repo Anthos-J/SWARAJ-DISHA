@@ -516,8 +516,8 @@ def approve_partner_submission(
         if not user.is_demo and sub["submitted_by"] == user.user_id:
             raise HTTPException(status_code=403, detail="You cannot approve your own submission.")
         added = state_conn.execute(
-            "INSERT OR IGNORE INTO submission_approvals (submission_id, approver_id, approver_name, approved_at) "
-            "VALUES (?, ?, ?, ?)",
+            "INSERT INTO submission_approvals (submission_id, approver_id, approver_name, approved_at) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (submission_id, user.user_id, user.name, now),
         )
         if added.rowcount == 0:
