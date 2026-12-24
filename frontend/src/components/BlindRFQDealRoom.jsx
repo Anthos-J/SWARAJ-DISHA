@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Activity,
   Briefcase,
   CheckCircle2,
   Copy,
   ExternalLink,
-  Gauge,
   Info,
   Lock,
   Send,
@@ -14,6 +12,7 @@ import {
 import { api } from '../api/client';
 import { useAtlas } from '../state/AtlasContext';
 import { formatDate, formatInterconnect, formatRate } from '../utils/formatters';
+import PilotResults from './PilotResults';
 
 export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFabric, extraQuestions, onClearQuestions }) {
   const { activeRfqId, setActiveRfqId, activeMatch, setBrokerageSeedRate, showToast } = useAtlas();
@@ -24,15 +23,6 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
   const [supplierNotes, setSupplierNotes] = useState('');
   const [internalNotes, setInternalNotes] = useState('');
   const [nameWarning, setNameWarning] = useState(null);
-
-  const [benchForm, setBenchForm] = useState({
-    provider_id: '',
-    nccl_busbw_gbps: 340,
-    tokens_per_sec: 1850,
-    storage_read_gbps: 80,
-    thermal_throttle_detected: false,
-    verified_by: 'ESDS AI Systems Team',
-  });
 
   const refreshList = async () => {
     try {
@@ -54,9 +44,6 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
       const det = await api.getRFQ(id);
       if (requestId !== detailRequestRef.current) return;
       setRfqDetail(det);
-      if (det.dispatches?.length && !benchForm.provider_id) {
-        setBenchForm((f) => ({ ...f, provider_id: det.dispatches[0].provider_id }));
-      }
     } catch {
       if (requestId === detailRequestRef.current) setRfqDetail(null);
     }
@@ -149,26 +136,6 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
         action === 'revoke' ? 'Supplier link withdrawn' : 'New supplier link ready. The old one no longer works.',
         'success'
       );
-    } catch (err) {
-      showToast(err.message, 'warn');
-    }
-  };
-
-  const handleRecordBenchmark = async (e) => {
-    e.preventDefault();
-    if (!rfqDetail) return;
-    try {
-      await api.createBenchmark({
-        rfq_id: rfqDetail.rfq_id,
-        provider_id: benchForm.provider_id || rfqDetail.dispatches[0]?.provider_id,
-        nccl_busbw_gbps: Number(benchForm.nccl_busbw_gbps),
-        tokens_per_sec: Number(benchForm.tokens_per_sec),
-        storage_read_gbps: Number(benchForm.storage_read_gbps),
-        thermal_throttle_detected: Boolean(benchForm.thermal_throttle_detected),
-        verified_by: benchForm.verified_by,
-      });
-      await refreshDetail(rfqDetail.rfq_id);
-      showToast('Proof-of-Goodput pilot benchmark recorded', 'success');
     } catch (err) {
       showToast(err.message, 'warn');
     }
@@ -307,7 +274,7 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
                   subTab === 'goodput' ? 'bg-elevated text-champagne' : 'text-muted hover:text-ivory'
                 }`}
               >
-                Proof-of-Goodput ({rfqDetail.benchmarks.length})
+                Pilot Results ({rfqDetail.benchmarks.length})
               </button>
             </div>
           </div>
@@ -442,125 +409,12 @@ export default function BlindRFQDealRoom({ shortlistIds, briefFields, requiresFa
               </table>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {/* Record Pilot Form */}
-              <form
-                onSubmit={handleRecordBenchmark}
-                className="rounded-lg border border-hairline bg-obsidian/80 p-3.5 space-y-2.5 text-xs"
-              >
-                <div className="flex items-center gap-1.5 font-semibold text-ivory">
-                  <Gauge className="h-4 w-4 text-champagne" />
-                  Log 24-Hr Proof-of-Goodput Benchmark
-                </div>
-                <select
-                  value={benchForm.provider_id}
-                  onChange={(e) => setBenchForm({ ...benchForm, provider_id: e.target.value })}
-                  className="h-8 w-full rounded border border-hairline bg-panel px-2 text-xs text-ivory"
-                >
-                  {rfqDetail.dispatches.map((d) => (
-                    <option key={d.dispatch_id} value={d.provider_id}>
-                      {d.provider_name} ({d.facility_id})
-                    </option>
-                  ))}
-                </select>
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="space-y-1">
-                    <span className="text-[10px] text-muted">NCCL GB/s</span>
-                    <input
-                      type="number"
-                      step="0.1"
-                      className="h-8 w-full rounded border border-hairline bg-panel px-2 font-mono text-ivory"
-                      value={benchForm.nccl_busbw_gbps}
-                      onChange={(e) => setBenchForm({ ...benchForm, nccl_busbw_gbps: e.target.value })}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[10px] text-muted">Tokens/sec</span>
-                    <input
-                      type="number"
-                      step="1"
-                      className="h-8 w-full rounded border border-hairline bg-panel px-2 font-mono text-ivory"
-                      value={benchForm.tokens_per_sec}
-                      onChange={(e) => setBenchForm({ ...benchForm, tokens_per_sec: e.target.value })}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[10px] text-muted">Storage GB/s</span>
-                    <input
-                      type="number"
-                      step="0.1"
-                      className="h-8 w-full rounded border border-hairline bg-panel px-2 font-mono text-ivory"
-                      value={benchForm.storage_read_gbps}
-                      onChange={(e) => setBenchForm({ ...benchForm, storage_read_gbps: e.target.value })}
-                    />
-                  </label>
-                </div>
-                <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-1.5 text-[11px] text-muted">
-                    <input
-                      type="checkbox"
-                      checked={benchForm.thermal_throttle_detected}
-                      onChange={(e) => setBenchForm({ ...benchForm, thermal_throttle_detected: e.target.checked })}
-                      className="accent-amber-500"
-                    />
-                    Thermal Throttle Detected
-                  </label>
-                  <button
-                    type="submit"
-                    className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-obsidian hover:bg-emerald-400"
-                  >
-                    Record Pilot Result
-                  </button>
-                </div>
-              </form>
-
-              {/* Logged Benchmarks */}
-              <div className="space-y-2">
-                {rfqDetail.benchmarks.length === 0 ? (
-                  <div className="rounded-lg border border-hairline bg-obsidian/60 p-6 text-center text-xs text-muted">
-                    No Proof-of-Goodput pilot runs recorded yet for {rfqDetail.anonymized_code}.
-                  </div>
-                ) : (
-                  rfqDetail.benchmarks.map((b) => (
-                    <div
-                      key={b.benchmark_id}
-                      className="rounded-lg border border-hairline bg-obsidian/80 p-3 text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 font-semibold text-ivory">
-                          <Activity className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-                          {b.provider_id}
-                        </span>
-                        <span
-                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
-                            b.thermal_throttle_detected
-                              ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
-                              : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-300'
-                          }`}
-                        >
-                          {b.thermal_throttle_detected ? 'THROTTLE WARN' : 'THERMAL PASS'}
-                        </span>
-                      </div>
-                      <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
-                        <div>
-                          <div className="text-[9px] text-muted">NCCL BusBW</div>
-                          <div className="text-champagne">{b.nccl_busbw_gbps} GB/s</div>
-                        </div>
-                        <div>
-                          <div className="text-[9px] text-muted">Throughput</div>
-                          <div className="text-ivory">{b.tokens_per_sec} tok/s</div>
-                        </div>
-                        <div>
-                          <div className="text-[9px] text-muted">Storage Read</div>
-                          <div className="text-ivory">{b.storage_read_gbps} GB/s</div>
-                        </div>
-                      </div>
-                      <div className="mt-1.5 text-[10px] text-muted">Verified by {b.verified_by}</div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+            <PilotResults
+              key={rfqDetail.rfq_id}
+              rfqDetail={rfqDetail}
+              onChanged={() => refreshDetail(rfqDetail.rfq_id)}
+              showToast={showToast}
+            />
           )}
         </>
       ) : (

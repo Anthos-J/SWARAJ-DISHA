@@ -105,6 +105,17 @@ The **Sales & Billing** page takes one deal from start to finish:
 
 Use sample clients only until Phase 3B. Invoices are drafts, not tax invoices. **Software links** shows what would go to ESDS's sales and accounts software; nothing is sent. ESDS's company and tax details are in `backend/reference/seller_profile.json`, and ESDS finance must confirm them.
 
+## GPU health
+
+The **GPU Health** page shows how busy the connected GPUs are, their power use and any faults. It shows made-up readings, marked SAMPLE, until a real cluster is connected. To connect one (after Phase 3B, when the app has an `https://` address):
+
+1. On a GPU server, install Python 3.10+ and `cryptography`, and copy `scripts/gpu_agent.py` there.
+2. Create the cluster's key: `python gpu_agent.py key --key-file cluster.key`
+3. An Ops Admin selects **Connect a cluster** and pastes the public key. A partner's cluster also needs its written consent.
+4. Copy the key file to every server of the cluster and start the agent with the command the page shows.
+
+For a pilot, open the RFQ in the Deal Room, then **Pilot Results** and **Start 24-hour pilot**. The test program writes its results to a file, and the agent sends them with `--results` (format at the top of the script). The result appears by itself after 24 hours.
+
 ## Docker Compose
 
 ```bash
@@ -112,7 +123,7 @@ docker compose up
 ```
 Mounts `data/` strictly read-only (`:ro`), with the API on `127.0.0.1:8000` and the UI on `127.0.0.1:5173`. Only this computer can reach them. The first start downloads packages and takes a few minutes.
 
-## 7 Application Views
+## 8 Application Views
 1. **Global Compute War Room:** Vector map of 165 matchable sites (+ toggleable intel layers), overlapping-pin multi-selector across the 8 stacked metro hubs, `< Prev` / `Next >` keyboard nav, estimated latency rings from 7 hubs, and slide-over Facility Dossier Drawer (Power Reality Bar, Epoch 2018–2030 ramp chart, clean vs flagged pricing, provenance).
 2. **Client Requirement Portal & Match Mode:** Structured form + RFP PDF upload + 3 one-click demo presets (*Indian BFSI Sovereign Bank*, *Global Hybrid 70B Train + India Infer*, *Private 128-GPU GB200 Build-to-Own*), compiled BoM, 5-dimension Fit Scores, ESDS Native elevation, and dashed Champagne split-architecture arcs.
 3. **Comparison Matrix, 3-Year TCO Simulator & Blind RFQ Deal Room:** Side-by-side 2–5 pin matrix, interactive sliders, Rent vs. Turnkey Build chart, Cost-of-Delay alert, `.xlsx` BoQ and proposal PDF exports, sovereignty scorecard, anonymized Blind RFQ dispatch with standalone `/vendor-quote/:token` submission portal, and Proof-of-Goodput pilot benchmark tracker.
@@ -120,6 +131,7 @@ Mounts `data/` strictly read-only (`:ro`), with the API on `127.0.0.1:8000` and 
 5. **ESDS Executive Demand Radar:** Live aggregation of client demand vs. tracked supply by GPU SKU and region, pipeline value in USD & INR (₹ Cr), and strategic ESDS CapEx expansion guidance.
 6. **ESDS Rate Card:** ESDS prices for 1, 3 and 5 years, a price for a client's need, and other companies' public prices beside it.
 7. **Sales & Billing:** quotes, contracts and draft GST invoices, with sample data.
+8. **GPU Health:** GPU use, power and faults of connected clusters, with sample readings.
 
 ## Data Attribution
 Data: Epoch AI (CC BY 4.0) · American Compute · EuroHPC JU · ESDS. See the in-app **Sources & Provenance** modal for full citations and links.

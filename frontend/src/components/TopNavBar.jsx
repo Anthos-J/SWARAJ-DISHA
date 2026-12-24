@@ -3,9 +3,10 @@ import {
   Activity,
   BadgeCheck,
   Database,
-  Globe2,
-  IndianRupee,
   FileText,
+  Globe2,
+  HeartPulse,
+  IndianRupee,
   LogOut,
   Moon,
   Scale,
@@ -23,6 +24,7 @@ const NAV_ITEMS = [
   { id: 'sales', label: 'Sales & Billing', icon: FileText },
   { id: 'directory', label: 'Pricing Directory', icon: Database },
   { id: 'radar', label: 'Demand Radar', icon: Activity },
+  { id: 'health', label: 'GPU Health', icon: HeartPulse },
   { id: 'partners', label: 'Partner Ops', icon: BadgeCheck },
 ];
 
@@ -51,7 +53,7 @@ export default function TopNavBar() {
       <div className="flex min-w-0 items-center gap-2.5">
         <button
           onClick={() => setActiveView('map')}
-          className="flex shrink-0 items-center gap-2 text-left group"
+          className="hidden shrink-0 items-center gap-2 text-left group sm:flex"
         >
           <div className="flex h-8 w-8 items-center justify-center rounded-md border border-champagne/40 bg-champagne/10 shadow-glow">
             <Zap className="h-4 w-4 text-champagne" />
@@ -69,7 +71,7 @@ export default function TopNavBar() {
         <div className="hidden h-6 w-px bg-hairline lg:block" />
 
         {/* View Switcher */}
-        <nav aria-label="Views" className="flex shrink-0 items-center gap-0.5 rounded-lg border border-hairline bg-obsidian p-0.5">
+        <nav aria-label="Views" className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg border border-hairline bg-obsidian p-0.5 [scrollbar-width:none] sm:shrink-0 sm:overflow-visible">
           {NAV_ITEMS.filter((item) => item.id !== 'partners' || isOps).map(({ id, label, icon: Icon }) => {
             const active = activeView === id;
             return (
@@ -79,7 +81,7 @@ export default function TopNavBar() {
                 aria-label={label}
                 title={label}
                 aria-current={active ? 'page' : undefined}
-                className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-[11px] font-medium transition-all ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1.5 text-[11px] sm:px-2 font-medium transition-all ${
                   active
                     ? 'bg-panel text-champagne shadow-[inset_0_0_0_1px_rgba(180,138,62,0.4)]'
                     : 'text-muted hover:text-ivory hover:bg-elevated/60'

@@ -4,8 +4,8 @@
 **Organization:** ESDS Software Solution (ESDS)\
 **Repository:** `Anthos-J/SWARAJ-DISHA` (`main`)\
 **Last audited:** 2026-12-23, against commit `736d961`\
-**Current status:** Phases 1 to 2E, 3A, 3D and the ESDS rate card are **built** (2026-12-24), 3D and the rate card with sample data. Open: two ESDS decisions, a demo rehearsal, and ESDS's login provider, real prices, GST details and contract wording.\
-**Next step:** 3E → 3C → 3B, each built with sample data first, so the whole product can be shown to ESDS.
+**Current status:** Phases 1 to 2E, 3A, 3D, 3E and the ESDS rate card are **built** (2026-12-25); 3D, 3E and the rate card use sample data. Open: two ESDS decisions, a demo rehearsal, and ESDS's login provider, real prices, GST details and contract wording.\
+**Next step:** 3C → 3B, each built with sample data first, so the whole product can be shown to ESDS.
 
 **How to use this file:** work top to bottom. Every task has an ID, the files it touches, and a "Done when" test. Do not start a stage until the previous stage's exit gate passes. Tick the box when the task is merged.
 
@@ -46,7 +46,8 @@ There is no login today, so these limits are only enforced by what each response
 | **Phase 3A** | Sign-in, roles, audit log, two-person approval | 🟡 Built 2026-12-23; needs ESDS's login provider |
 | **Rate card** | ESDS prices for 1, 3 and 5 years, Excel upload | 🟡 Built 2026-12-24 with sample prices |
 | **Phase 3D** | Sales and billing: quote, contract, draft GST invoices | 🟡 Built 2026-12-24 with sample data |
-| **Phase 3E, 3C, 3B** | GPU health, market data, production platform | 🔮 Next, in this order |
+| **Phase 3E** | GPU health and measured pilot results | 🟡 Built 2026-12-25 with sample readings |
+| **Phase 3C, 3B** | Market data, production platform | 🔮 Next, in this order |
 
 ### Audit baseline (2026-12-23, before Stage 0)
 
@@ -510,6 +511,18 @@ Choices made: the card covers ESDS sites in India. A contract uses the longest t
 - [ ] **3D.6 From ESDS:** legal name, GSTIN and address; finance approval of the GST rules, service code (SAC 998315) and 30-day payment terms; contract wording; CRM and ERP names and access; an e-sign provider.
 
 Choices made: the app records a signature made elsewhere and does not sign anything. Months count from the start date, billed in advance. The real invoice and its number come from ESDS's accounts software, which must also handle e-invoicing, credit notes and tax deducted by the client. The rate card can be removed later without breaking this phase: only `sales.rate_card_price` uses it. No real client details go in before 3B.
+
+### 3E tasks
+
+- [x] **3E.1 Signed readings.** Each cluster signs its reports with its own key, and ESDS stores only the public key. A report can only add readings to its own cluster, and repeating one changes nothing.
+- [x] **3E.2 GPU agent.** `scripts/gpu_agent.py` reads `nvidia-smi` and InfiniBand link states, and sends numbers only.
+- [x] **3E.3 GPU Health page.** GPU use, power, faults and silent servers. A value that a cluster does not send shows "Not reported".
+- [x] **3E.4 Automatic pilot results.** A pilot runs for 24 hours, then its result appears by itself, with how much of the time it covers. A real measured result replaces a typed-in one.
+- [x] **3E.5 Partner consent and retention.** A partner's cluster needs recorded consent. Disconnecting deletes its readings. Readings are kept for 30 days (`TELEMETRY_KEEP_DAYS`).
+- [x] **3E.6 Sample clusters.** Made-up readings for two ESDS sites, until the first real cluster is connected.
+- [ ] **3E.7 On real ESDS machines:** test the agent on a GPU server with InfiniBand, choose the pilot test program and its settings, and agree the 30 days with ESDS.
+
+Choices made: health uses only what the machines report, with no invented temperature limits. GPU health never changes a fit score, ranking or price. The agent does not yet read GPU fault (XID) or NVLink error counts, so those show "Not reported". Partners and clients cannot see this page yet. Real clusters can connect only after 3B, because the app stays off the internet until then.
 
 ---
 

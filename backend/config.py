@@ -27,6 +27,14 @@ def get_rfq_link_days() -> int:
         return 14
 
 
+def get_telemetry_days() -> int:
+    """How long GPU readings are kept, from 7 to 365 days. A pilot needs up to 3 days of them."""
+    try:
+        return min(max(int(os.getenv("TELEMETRY_KEEP_DAYS", "").strip() or 30), 7), 365)
+    except ValueError:
+        return 30
+
+
 def get_fx_rate() -> float:
     """Return the one USD to INR planning rate used across the product.
 

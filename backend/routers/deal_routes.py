@@ -582,8 +582,12 @@ def get_rfq_detail(rfq_id: str) -> dict[str, Any]:
         d["link_state"], d["expires_at"] = _link_state(d, dict(pack))
         d["fair_price_eval"] = _safe_eval_dispatch(d, spec_snap, fac_lookup)
 
+    measured = {b["provider_id"] for b in benchmarks if b["source"] == "measured" and not b["is_sample"]}
     for b in benchmarks:
         b["thermal_throttle_detected"] = bool(b["thermal_throttle_detected"])
+        b["is_sample"] = bool(b["is_sample"])
+        # A real measured result replaces what somebody typed in. A sample never does.
+        b["is_replaced"] = b["source"] == "typed" and b["provider_id"] in measured
 
     return {
         "rfq_id": pack["rfq_id"],
@@ -599,7 +603,7 @@ def get_rfq_detail(rfq_id: str) -> dict[str, Any]:
 
 @router.post("/benchmarks")
 def record_pilot_benchmark(payload: BenchmarkCreate) -> dict[str, Any]:
-    """Record Proof-of-Goodput pilot telemetry per shortlisted vendor."""
+    """Record a pilot result typed in by hand, for a supplier without a connected cluster."""
     now = utc_now_iso()
     bench_id = new_id("BNCH")
     with get_state_conn() as conn:

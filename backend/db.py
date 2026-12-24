@@ -349,6 +349,59 @@ def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS telemetry_clusters (
+                cluster_id TEXT PRIMARY KEY,
+                facility_id TEXT NOT NULL,
+                provider_id TEXT NOT NULL,
+                site_name TEXT NOT NULL,
+                name TEXT NOT NULL,
+                gpu_label TEXT NOT NULL,
+                gpu_count INTEGER NOT NULL,
+                public_key TEXT NOT NULL UNIQUE,
+                consent_json TEXT,
+                is_sample INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                disconnected_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS telemetry_readings (
+                cluster_id TEXT NOT NULL REFERENCES telemetry_clusters(cluster_id),
+                node TEXT NOT NULL,
+                at TEXT NOT NULL,
+                gpu_count INTEGER NOT NULL,
+                gpu_util_pct REAL,
+                gpu_temp_c_max REAL,
+                power_kw REAL,
+                throttled_gpus INTEGER,
+                gpu_faults INTEGER,
+                nvlink_errors INTEGER,
+                ib_links_up INTEGER,
+                ib_links_total INTEGER,
+                PRIMARY KEY (cluster_id, node, at)
+            ) WITHOUT ROWID;
+            CREATE INDEX IF NOT EXISTS idx_reading_time ON telemetry_readings(at);
+            CREATE TABLE IF NOT EXISTS telemetry_results (
+                cluster_id TEXT NOT NULL REFERENCES telemetry_clusters(cluster_id),
+                at TEXT NOT NULL,
+                nccl_busbw_gbps REAL NOT NULL,
+                tokens_per_sec REAL NOT NULL,
+                storage_read_gbps REAL NOT NULL,
+                PRIMARY KEY (cluster_id, at)
+            ) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS telemetry_pilots (
+                pilot_id TEXT PRIMARY KEY,
+                rfq_id TEXT NOT NULL REFERENCES rfq_packs(rfq_id) ON DELETE CASCADE,
+                dispatch_id TEXT NOT NULL,
+                cluster_id TEXT NOT NULL REFERENCES telemetry_clusters(cluster_id),
+                hours INTEGER NOT NULL,
+                starts_at TEXT NOT NULL,
+                ends_at TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('running', 'finished', 'failed', 'cancelled')),
+                problem TEXT,
+                started_by TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_running_pilot
+                ON telemetry_pilots(cluster_id) WHERE status = 'running';
+
             CREATE TABLE IF NOT EXISTS audit_log (
                 audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 at TEXT NOT NULL,
@@ -375,6 +428,18 @@ def init_state_db(db_path: Path | None = None, seed: bool = True) -> None:
                 "supply_bucket": "TEXT",
                 "expires_at": "TEXT",
                 "revoked_at": "TEXT",
+            },
+        )
+        _add_missing_columns(
+            conn,
+            "pilot_benchmarks",
+            {
+                "source": "TEXT NOT NULL DEFAULT 'typed'",
+                "is_sample": "INTEGER NOT NULL DEFAULT 0",
+                "pilot_id": "TEXT",
+                "hours": "INTEGER",
+                "coverage_pct": "INTEGER",
+                "test_runs": "INTEGER",
             },
         )
         _add_missing_columns(conn, "partner_submissions", {"submitted_by": "TEXT", "submitted_by_staff": "INTEGER"})

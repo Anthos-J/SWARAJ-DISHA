@@ -218,6 +218,13 @@ export const api = {
     }),
   downloadSalesPdf: (kind, id, number) =>
     download(`/api/sales/${kind}/${encodeURIComponent(id)}/pdf`, null, `${number}.pdf`),
+  getGpuHealth: () => request('/api/telemetry/overview'),
+  connectCluster: (cluster) => request('/api/telemetry/clusters', { method: 'POST', body: JSON.stringify(cluster) }),
+  disconnectCluster: (id) => request(`/api/telemetry/clusters/${encodeURIComponent(id)}/disconnect`, { method: 'POST' }),
+  getPilots: (rfqId) => request(`/api/telemetry/pilots?rfq_id=${encodeURIComponent(rfqId)}`),
+  startPilot: (pilot) => request('/api/telemetry/pilots', { method: 'POST', body: JSON.stringify(pilot) }),
+  // step: finish or cancel
+  pilotStep: (id, step) => request(`/api/telemetry/pilots/${encodeURIComponent(id)}/${step}`, { method: 'POST' }),
   getRateCard: () => request('/api/rate-card'),
   estimateFromRateCard: (payload) =>
     request('/api/rate-card/estimate', { method: 'POST', body: JSON.stringify(payload) }),

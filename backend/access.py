@@ -76,6 +76,15 @@ POLICY: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/sales/invoices/{invoice_id}/paid"): OPS,
     ("POST", "/api/sales/invoices/{invoice_id}/void"): OPS,
     ("GET", "/api/sales/invoices/{invoice_id}/pdf"): STAFF,
+    # GPU health. The agent on a cluster has no account; its signature is checked instead
+    ("GET", "/api/telemetry/overview"): STAFF,
+    ("POST", "/api/telemetry/reports"): PUBLIC,
+    ("POST", "/api/telemetry/clusters"): OPS,
+    ("POST", "/api/telemetry/clusters/{cluster_id}/disconnect"): OPS,
+    ("GET", "/api/telemetry/pilots"): STAFF,
+    ("POST", "/api/telemetry/pilots"): STAFF,
+    ("POST", "/api/telemetry/pilots/{pilot_id}/finish"): STAFF,
+    ("POST", "/api/telemetry/pilots/{pilot_id}/cancel"): STAFF,
     # Partners
     ("GET", "/api/partners/me"): SUPPLY,
     ("GET", "/api/partners/my-submissions"): SUPPLY,

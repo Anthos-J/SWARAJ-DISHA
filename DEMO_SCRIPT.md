@@ -29,6 +29,7 @@
 
 - That the ESDS prices are real. They are made up and marked SAMPLE until ESDS uploads its own rate card.
 - That the invoices are real tax invoices, or that the sales and accounts software is connected. Both are samples until ESDS supplies its details.
+- That the GPU Health readings or sample pilot results come from real machines. They are made up and marked SAMPLE.
 - That latency is measured, or that a compliance tag is a certificate.
 - That the regulatory wording is approved. It shows "Awaiting ESDS approval" until a named person at ESDS approves it.
 - That the INR figures are a forward rate. They use a planning assumption, printed on every export.

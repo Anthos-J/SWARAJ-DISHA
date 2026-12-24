@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.db import get_atlas_conn, get_state_conn, init_state_db  # first: loads .env
-from backend import access, auth
+from backend import access, auth, telemetry
 from backend.pricing_ml import get_pricing_evaluator
 from backend.routers import (
     analytics_routes,
@@ -25,6 +25,7 @@ from backend.routers import (
     rate_card_routes,
     sales_routes,
     sovereignty_routes,
+    telemetry_routes,
 )
 
 
@@ -37,6 +38,8 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         )
     # Sample briefs are for the demo only
     init_state_db(seed=auth.settings.is_demo)
+    with get_state_conn() as conn:
+        telemetry.delete_old_readings(conn)
     get_pricing_evaluator()
     yield
 
@@ -81,6 +84,7 @@ app.include_router(sovereignty_routes.router)
 app.include_router(deal_routes.router)
 app.include_router(rate_card_routes.router)
 app.include_router(sales_routes.router)
+app.include_router(telemetry_routes.router)
 app.include_router(partner_routes.router)
 app.include_router(ops_routes.router)
 app.include_router(analytics_routes.router)
