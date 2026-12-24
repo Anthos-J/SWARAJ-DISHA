@@ -58,7 +58,8 @@ export default function TopNavBar() {
           <div className="flex h-8 w-8 items-center justify-center rounded-md border border-champagne/40 bg-champagne/10 shadow-glow">
             <Zap className="h-4 w-4 text-champagne" />
           </div>
-          <div className="hidden leading-tight whitespace-nowrap md:block">
+          {/* The match button needs this space, or it covers the last tab */}
+          <div className={`hidden leading-tight whitespace-nowrap md:block ${activeMatch ? 'xl:max-[1399px]:hidden' : ''}`}>
             <div className="font-display text-[13px] font-semibold tracking-tight text-ivory group-hover:text-champagne transition-colors">
               SWARAJ DISHA
             </div>
